@@ -20,9 +20,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_conversion import EnergyConverter
 
-from tronity_driver.reconcile import ChargeStatus, LoggedSession, ReconcileResult
-from tronity_driver.sessions import MeterSession
-
+from .api.reconcile import ChargeStatus, LoggedSession, ReconcileResult
+from .api.sessions import MeterSession
 from .const import DOMAIN
 from .data import TronityData, TronityStore
 

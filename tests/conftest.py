@@ -16,6 +16,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.tronity_driver.api import Card, Charge, Driver, MonthStats, User, Vehicle, YearStats
+from custom_components.tronity_driver.api.reconcile import CandidateSignals
+from custom_components.tronity_driver.api.sessions import Reading
 from custom_components.tronity_driver.const import (
     CONF_API_URL,
     CONF_CHARGE_POINTS,
@@ -37,9 +40,6 @@ from custom_components.tronity_driver.const import (
     SUBENTRY_CHARGE_POINT,
     SUBENTRY_VEHICLE,
 )
-from tronity_driver import Card, Charge, Driver, MonthStats, User, Vehicle, YearStats
-from tronity_driver.reconcile import CandidateSignals
-from tronity_driver.sessions import Reading
 
 FIXTURES = Path(__file__).parents[1] / "lib" / "tests" / "fixtures"
 NOW = "2026-11-26T12:00:00+00:00"

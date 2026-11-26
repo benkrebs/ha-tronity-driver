@@ -15,12 +15,7 @@
   "integration_type": "hub",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/benkrebs/ha-tronity-driver/issues",
-  "loggers": [
-    "tronity_driver"
-  ],
-  "requirements": [
-    "tronity-driver==0.1.0"
-  ],
+  "requirements": [],
   "single_config_entry": false,
-  "version": "0.1.0"
+  "version": "0.1.1"
 }

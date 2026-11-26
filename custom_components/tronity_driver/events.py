@@ -8,10 +8,9 @@ from typing import Any
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
-from tronity_driver import Charge
-from tronity_driver.cli import charge_row
-from tronity_driver.reconcile import ChargeMatch, UnreimbursedEnergy, jsonable
-
+from .api import Charge
+from .api.cli import charge_row
+from .api.reconcile import ChargeMatch, UnreimbursedEnergy, jsonable
 from .const import BUS_EVENT, signal_event
 from .data import TronityConfigEntry, TronityData, TronityStore
 

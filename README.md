@@ -75,10 +75,10 @@ automation:
 
 ## Library and CLI
 
-The portal client is a separate package, [`tronity-driver`](lib/README.md):
+The portal client is a separate package, [`tronity-driver`](lib/README.md) (the integration bundles a copy):
 
 ```bash
-pip install tronity-driver
+pip install ./lib   # or from PyPI once published
 tronity-driver --secrets .secrets charges --from 2026-10-01 --home-only --format csv
 ```
 
@@ -89,6 +89,10 @@ uv venv --python 3.14 && uv pip install -e lib "pytest-homeassistant-custom-comp
 .venv/bin/pytest lib/tests && .venv/bin/pytest tests
 ```
 
-Releases: bump the version in `lib/pyproject.toml`, `lib/src/tronity_driver/const.py` and `manifest.json`
-(incl. the requirement), push a tag `vX.Y.Z` – the workflow publishes the library to PyPI and creates the GitHub
-release the Marketplace installs.
+The integration ships its own copy of the library in `custom_components/tronity_driver/api/` (no PyPI
+dependency). `lib/src/tronity_driver` is the source of truth; after changing it run
+`python scripts/sync_vendor.py` (CI fails if the copy is outdated).
+
+Releases: bump the version in `lib/pyproject.toml`, `lib/src/tronity_driver/const.py` and `manifest.json`,
+sync the copy, push a tag `vX.Y.Z` – the workflow creates the GitHub release the Marketplace installs (and
+publishes the library to PyPI if the repository variable `PUBLISH_PYPI` is `true`).

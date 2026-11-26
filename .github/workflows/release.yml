@@ -1,14 +1,18 @@
 name: Release
 
-# Push a tag vX.Y.Z (after bumping lib/pyproject.toml, const.__version__ and manifest.json).
-# 1. builds and publishes the library to PyPI (Trusted Publishing, environment "pypi")
-# 2. creates the GitHub release that the Marketplace/HACS installs
+# Push a tag vX.Y.Z (after bumping lib/pyproject.toml, const.__version__ and manifest.json and
+# running scripts/sync_vendor.py).
+# - github: creates the GitHub release that the Marketplace/HACS installs (the integration ships
+#   its own copy of the library, it does not need PyPI)
+# - pypi: publishes the library for CLI/other users – only if the repository variable
+#   PUBLISH_PYPI is "true" (needs a PyPI trusted publisher, environment "pypi")
 on:
   push:
     tags: ["v*"]
 
 jobs:
   pypi:
+    if: vars.PUBLISH_PYPI == 'true'
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -20,18 +24,20 @@ jobs:
           tag=${GITHUB_REF_NAME#v}
           test "$(grep -m1 '^version' lib/pyproject.toml | cut -d'"' -f2)" = "$tag"
           test "$(jq -r .version custom_components/tronity_driver/manifest.json)" = "$tag"
-          test "$(jq -r '.requirements[0]' custom_components/tronity_driver/manifest.json)" = "tronity-driver==$tag"
       - uses: astral-sh/setup-uv@v6
       - run: uv build lib --out-dir dist
       - uses: pypa/gh-action-pypi-publish@release/v1
 
   github:
-    needs: pypi
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+      - name: Tag matches manifest and vendored library is current
+        run: |
+          test "$(jq -r .version custom_components/tronity_driver/manifest.json)" = "${GITHUB_REF_NAME#v}"
+          python3 scripts/sync_vendor.py --check
       - uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true

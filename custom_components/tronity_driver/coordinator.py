@@ -10,7 +10,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from tronity_driver import (
+from .api import (
     Charge,
     MonthStats,
     TronityApiError,
@@ -21,7 +21,6 @@ from tronity_driver import (
     TronityMfaRequiredError,
     YearStats,
 )
-
 from .const import (
     CHARGES_LOOKBACK,
     CONF_SCAN_INTERVAL,

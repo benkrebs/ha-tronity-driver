@@ -9,9 +9,8 @@ from homeassistant.components.calendar import CalendarEntity, CalendarEvent
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from tronity_driver import Charge, ChargeCategory
-from tronity_driver.reconcile import ChargeMatch, UnreimbursedEnergy
-
+from .api import Charge, ChargeCategory
+from .api.reconcile import ChargeMatch, UnreimbursedEnergy
 from .data import TronityConfigEntry
 from .entity import TronityVehicleEntity
 

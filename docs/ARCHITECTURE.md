@@ -67,9 +67,9 @@ ha-tronity-driver/
 └─ .github/workflows/{ci.yml,release.yml}
 ```
 
-Release: Tag `vX.Y.Z` → CI baut `lib/` und veröffentlicht auf PyPI (Trusted Publishing), GitHub-Release mit gleicher
-Version; `manifest.json` `version` und `requirements: ["tronity-driver==X.Y.Z"]` werden vor dem Tag synchron gesetzt
-(Check in CI).
+Die Integration enthält eine Kopie der Bibliothek unter `custom_components/tronity_driver/api/`
+(`scripts/sync_vendor.py`, CI prüft Gleichheit); `manifest.json` hat keine Requirements.
+Release: Tag `vX.Y.Z` → GitHub-Release (Marketplace); PyPI-Upload der Bibliothek optional (`PUBLISH_PYPI`).
 
 ## 3. Bibliothek
 

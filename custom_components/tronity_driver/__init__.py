@@ -13,8 +13,7 @@ from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.typing import ConfigType
 
-from tronity_driver import TronityAuth, TronityClient
-
+from .api import TronityAuth, TronityClient
 from .const import (
     CONF_API_URL,
     CONF_INITIAL_SID,

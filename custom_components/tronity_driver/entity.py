@@ -10,9 +10,8 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from tronity_driver import Charge, MonthStats, Vehicle
-from tronity_driver.reconcile import ChargeStatus, HomeChargingState, ReconcileResult, VehicleMonth
-
+from .api import Charge, MonthStats, Vehicle
+from .api.reconcile import ChargeStatus, HomeChargingState, ReconcileResult, VehicleMonth
 from .const import CONF_VIN, DOMAIN
 from .coordinator import TronityCoordinator
 from .data import TronityData, month_key, month_start

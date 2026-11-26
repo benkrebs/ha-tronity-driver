@@ -11,9 +11,8 @@ from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, Home
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from tronity_driver.reconcile import LoggedSession, attribute_session
-from tronity_driver.sessions import MeterSession
-
+from .api.reconcile import LoggedSession, attribute_session
+from .api.sessions import MeterSession
 from .const import (
     CONF_CHARGING_ENTITY,
     CONF_ENERGY_ENTITY,

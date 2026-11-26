@@ -22,9 +22,8 @@ from homeassistant.core import HomeAssistant, State
 from homeassistant.util import dt as dt_util
 from homeassistant.util import location as location_util
 
-from tronity_driver.reconcile import CandidateSignals
-from tronity_driver.sessions import PowerSample, Reading
-
+from .api.reconcile import CandidateSignals
+from .api.sessions import PowerSample, Reading
 from .const import CHARGING_STATES
 
 ENERGY_FACTORS = {

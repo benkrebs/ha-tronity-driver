@@ -43,14 +43,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Library, manifest and requirement versions match
+      - name: Library and manifest versions match
         run: |
           lib=$(grep -m1 '^version' lib/pyproject.toml | cut -d'"' -f2)
           const=$(grep -m1 '__version__' lib/src/tronity_driver/const.py | cut -d'"' -f2)
           manifest=$(jq -r .version custom_components/tronity_driver/manifest.json)
-          req=$(jq -r '.requirements[0]' custom_components/tronity_driver/manifest.json)
-          echo "lib=$lib const=$const manifest=$manifest req=$req"
-          test "$lib" = "$const" && test "$lib" = "$manifest" && test "$req" = "tronity-driver==$lib"
+          echo "lib=$lib const=$const manifest=$manifest"
+          test "$lib" = "$const" && test "$lib" = "$manifest"
+      - name: Vendored library is up to date
+        run: python3 scripts/sync_vendor.py --check
 
   hassfest:
     runs-on: ubuntu-latest

@@ -13,6 +13,13 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.tronity_driver.api import (
+    TronityAuthError,
+    TronityConnectionError,
+    TronityLoginFlowError,
+    TronityMfaRequiredError,
+    User,
+)
 from custom_components.tronity_driver.const import (
     CONF_CHARGE_POINTS,
     CONF_CHARGING_ENTITY,
@@ -31,13 +38,6 @@ from custom_components.tronity_driver.const import (
     DOMAIN,
     SUBENTRY_CHARGE_POINT,
     SUBENTRY_VEHICLE,
-)
-from tronity_driver import (
-    TronityAuthError,
-    TronityConnectionError,
-    TronityLoginFlowError,
-    TronityMfaRequiredError,
-    User,
 )
 
 from .conftest import ENERGY_ENTITY, USER_ID, VEHICLE_ID, VIN, charge_point_subentry, load

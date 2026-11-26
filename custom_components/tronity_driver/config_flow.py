@@ -40,7 +40,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from tronity_driver import (
+from .api import (
     TronityAuth,
     TronityAuthError,
     TronityClient,
@@ -51,7 +51,6 @@ from tronity_driver import (
     User,
     normalize_portal_url,
 )
-
 from .const import (
     CONF_API_URL,
     CONF_BACKFILL_DAYS,

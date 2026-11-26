@@ -20,9 +20,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 from homeassistant.util import dt as dt_util
 
-from tronity_driver import ChargeCategory
-from tronity_driver.reconcile import ChargePointMonth, HomeChargingState, SessionAssignment
-
+from .api import ChargeCategory
+from .api.reconcile import ChargePointMonth, HomeChargingState, SessionAssignment
 from .const import CONF_PRICE_ENTITY, CONF_PRICE_FIXED
 from .coordinator import TronityCoordinator
 from .data import (

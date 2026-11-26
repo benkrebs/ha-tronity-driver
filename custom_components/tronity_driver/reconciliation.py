@@ -11,7 +11,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from tronity_driver.reconcile import (
+from .api.reconcile import (
     CandidateSignals,
     ChargeInput,
     ChargeStatus,
@@ -23,8 +23,7 @@ from tronity_driver.reconcile import (
     VehicleConfig,
     reconcile,
 )
-from tronity_driver.sessions import SessionSettings, detect_sessions
-
+from .api.sessions import SessionSettings, detect_sessions
 from .const import (
     CONF_BACKFILL_DAYS,
     CONF_CHARGING_ENTITY,

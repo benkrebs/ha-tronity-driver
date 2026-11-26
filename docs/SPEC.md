@@ -19,7 +19,7 @@ keine YAML, de/en-Übersetzungen.
 | Thema | Entscheidung | Begründung |
 |---|---|---|
 | Portalzugriff | interne REST-API + headless Cognito-Login | keine Browser-Abhängigkeit, verifiziert (siehe [API.md](API.md)) |
-| Paketierung | **Bibliothek auf PyPI** (`tronity-driver`), Integration pinnt sie in `manifest.json` | HA-Standard (Voraussetzung für Core-Aufnahme), saubere Trennung, CLI separat nutzbar; Monorepo, ein Release-Tag veröffentlicht beides |
+| Paketierung | Bibliothek `tronity-driver` (Quelle `lib/`) wird **in die Integration kopiert** (`custom_components/tronity_driver/api/`, per Skript + CI-Check synchron); PyPI-Veröffentlichung optional | Installation ohne externe Abhängigkeit (Entscheidung nach erstem Install-Fehler ohne PyPI-Paket); CLI bleibt separat nutzbar |
 | Repo-Struktur | Marketplace-konform: `custom_components/tronity_driver/`, `hacs.json`, `README.md`, `brand/` im Integrationsordner; Bibliothek unter `lib/` (wird vom Marketplace ignoriert) | Marketplace installiert nur den ersten Ordner unter `custom_components/` |
 | Mindestversion | Home Assistant 2026.10, Python 3.14 (Integration), Python ≥ 3.12 (Bibliothek/CLI) | Config-Subentries, `probatio`-Schemas, Marketplace ab 2026.11 |
 | Konfiguration | Haupteintrag = TRONITY-Konto; **Subentries** „Ladepunkt“ und „Fahrzeugzuordnung“ | übersichtliche UI, beliebig viele Ladepunkte/Fahrzeuge, einzeln editierbar |

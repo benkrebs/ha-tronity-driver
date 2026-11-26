@@ -14,8 +14,13 @@ from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.tronity_driver import async_remove_config_entry_device
+from custom_components.tronity_driver.api import (
+    Charge,
+    TronityAuthError,
+    TronityConnectionError,
+    TronityLoginFlowError,
+)
 from custom_components.tronity_driver.const import DOMAIN
-from tronity_driver import Charge, TronityAuthError, TronityConnectionError, TronityLoginFlowError
 
 from .conftest import VIN
 
