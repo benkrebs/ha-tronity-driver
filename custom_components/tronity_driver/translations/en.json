@@ -20,7 +20,7 @@
               "api_url": "API URL"
             },
             "data_description": {
-              "api_url": "Only needed if the API does not follow the portal (default: https://api-<portal host>)."
+              "api_url": "Only needed if the API does not follow the portal (default: the portal address with the prefix api-, e.g. https://api-lim.tronity.io)."
             }
           }
         }

@@ -13,10 +13,10 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv venv --python 3.14
       - run: uv pip install -e lib "pytest-homeassistant-custom-component==0.13.375" ruff mypy
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run mypy lib/src
-      - run: uv run mypy --explicit-package-bases custom_components/tronity_driver
+      - run: .venv/bin/ruff check .
+      - run: .venv/bin/ruff format --check .
+      - run: .venv/bin/mypy lib/src
+      - run: .venv/bin/mypy --explicit-package-bases custom_components/tronity_driver
 
   library:
     runs-on: ubuntu-latest
@@ -28,7 +28,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv venv --python ${{ matrix.python }}
       - run: uv pip install -e lib pytest pytest-asyncio pytest-cov
-      - run: uv run pytest lib/tests --cov=tronity_driver --cov-fail-under=85
+      - run: .venv/bin/pytest lib/tests --cov=tronity_driver --cov-fail-under=85
 
   integration:
     runs-on: ubuntu-latest
@@ -37,7 +37,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv venv --python 3.14
       - run: uv pip install -e lib "pytest-homeassistant-custom-component==0.13.375"
-      - run: uv run pytest tests
+      - run: .venv/bin/pytest tests
 
   versions:
     runs-on: ubuntu-latest
