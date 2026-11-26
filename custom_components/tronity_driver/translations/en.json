@@ -1,0 +1,507 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect TRONITY Driver",
+        "description": "Sign in with the account you use for the TRONITY Driver portal ({portal}). The session is reused, the password is only needed when the portal asks for a new login.",
+        "data": {
+          "email": "Email",
+          "password": "Password",
+          "portal_url": "Portal URL"
+        },
+        "data_description": {
+          "email": "Login of the TRONITY Driver portal.",
+          "portal_url": "Address of your driver portal, e.g. https://lim.tronity.io."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced",
+            "data": {
+              "api_url": "API URL"
+            },
+            "data_description": {
+              "api_url": "Only needed if the API does not follow the portal (default: https://api-<portal host>)."
+            }
+          }
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in again",
+        "description": "The portal rejected the stored login for {email}. Enter the current password.",
+        "data": {
+          "password": "Password"
+        }
+      },
+      "reconfigure": {
+        "title": "Change account settings",
+        "description": "Account {email}",
+        "data": {
+          "password": "Password",
+          "portal_url": "Portal URL"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Advanced",
+            "data": {
+              "api_url": "API URL"
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Wrong email or password.",
+      "mfa_required": "The account uses two-factor authentication, which is not supported yet.",
+      "cannot_connect": "The portal cannot be reached.",
+      "login_flow_changed": "The login page of the portal changed. Please check for an update of the integration.",
+      "invalid_url": "Invalid URL.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This TRONITY account is already configured.",
+      "reauth_successful": "Signed in again.",
+      "reconfigure_successful": "Settings updated.",
+      "wrong_account": "This is a different TRONITY account."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "description": "Charge points (energy sources) and vehicle mappings are added with the buttons on the integration page.",
+        "sections": {
+          "polling": {
+            "name": "Portal polling",
+            "data": {
+              "scan_interval": "Polling interval",
+              "trigger_sync": "Request manufacturer sync",
+              "sync_interval": "Sync interval"
+            },
+            "data_description": {
+              "scan_interval": "How often charges and statistics are read from TRONITY.",
+              "trigger_sync": "Ask TRONITY to fetch new data from the manufacturer (like opening the portal does).",
+              "sync_interval": "Minimum time between two sync requests per vehicle."
+            }
+          },
+          "reconciliation": {
+            "name": "Reconciliation",
+            "data": {
+              "deviation_percent": "Flag deviation above",
+              "deviation_kwh": "… and at least",
+              "tolerance": "Time tolerance",
+              "tronity_wait": "Wait for TRONITY"
+            },
+            "data_description": {
+              "deviation_percent": "A home charge is flagged if TRONITY and the measured energy differ by more than this…",
+              "deviation_kwh": "…and by more than this amount of energy.",
+              "tolerance": "Measured energy this long before/after a TRONITY charge still belongs to it.",
+              "tronity_wait": "Measured home charging without a TRONITY home charge counts as not reimbursed after this time."
+            }
+          },
+          "detection": {
+            "name": "Session detection",
+            "data": {
+              "min_power": "Minimum power",
+              "max_gap": "Maximum pause",
+              "min_session_kwh": "Minimum energy",
+              "backfill_days": "Import history"
+            },
+            "data_description": {
+              "min_power": "Below this power the charge point counts as idle (standby, other consumers).",
+              "max_gap": "Pauses up to this length do not split a charging session.",
+              "min_session_kwh": "Shorter sessions are ignored.",
+              "backfill_days": "When a charge point is added, its history is read this far back from the recorder."
+            }
+          }
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "charge_point": {
+      "entry_type": "Charge point",
+      "initiate_flow": {
+        "user": "Add charge point",
+        "reconfigure": "Edit charge point"
+      },
+      "step": {
+        "user": {
+          "title": "Charge point at home",
+          "description": "Select the energy meter that measures the home charging (e.g. a Shelly, a wallbox or a sub-meter). When the meter is replaced later, add a new charge point.",
+          "data": {
+            "name": "Name",
+            "energy_entity": "Energy meter",
+            "power_entity": "Power",
+            "zone": "Zone",
+            "price_entity": "Electricity price entity",
+            "price_fixed": "Fixed electricity price"
+          },
+          "data_description": {
+            "energy_entity": "Cumulative energy sensor (kWh, total increasing).",
+            "power_entity": "Optional: gives exact start and end of a session.",
+            "zone": "Where the charge point is; used to check which vehicle was there.",
+            "price_entity": "Optional: price per kWh for the actual cost (e.g. a dynamic tariff).",
+            "price_fixed": "Optional: fixed price per kWh instead of an entity."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit charge point",
+          "data": {
+            "name": "Name",
+            "energy_entity": "Energy meter",
+            "power_entity": "Power",
+            "zone": "Zone",
+            "price_entity": "Electricity price entity",
+            "price_fixed": "Fixed electricity price"
+          }
+        }
+      },
+      "error": {
+        "invalid_energy_unit": "The entity does not report energy in Wh, kWh or MWh.",
+        "price_conflict": "Choose either a price entity or a fixed price.",
+        "already_configured": "This meter is already used by another charge point."
+      }
+    },
+    "vehicle": {
+      "entry_type": "Vehicle mapping",
+      "initiate_flow": {
+        "user": "Map vehicle",
+        "reconfigure": "Edit vehicle mapping"
+      },
+      "step": {
+        "user": {
+          "title": "Map a TRONITY vehicle",
+          "description": "Choose the TRONITY vehicle and, if available, the matching vehicle device in Home Assistant (found automatically by VIN).",
+          "data": {
+            "vehicle_id": "TRONITY vehicle",
+            "device_id": "Vehicle in Home Assistant"
+          }
+        },
+        "signals": {
+          "title": "Signals of {vehicle}",
+          "description": "These entities tell which vehicle charged at a charge point. Every signal is optional; with only one vehicle per charge point none is needed.",
+          "data": {
+            "soc_entity": "State of charge",
+            "location_entity": "Location",
+            "charging_entity": "Charging status",
+            "charge_points": "Charge points"
+          },
+          "data_description": {
+            "soc_entity": "Battery level in %.",
+            "location_entity": "Device tracker or person of the vehicle.",
+            "charging_entity": "Binary sensor or sensor that shows charging (on / charging).",
+            "charge_points": "Where this vehicle may charge. Nothing selected means all."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit {vehicle}",
+          "data": {
+            "device_id": "Vehicle in Home Assistant",
+            "soc_entity": "State of charge",
+            "location_entity": "Location",
+            "charging_entity": "Charging status",
+            "charge_points": "Charge points"
+          }
+        }
+      },
+      "abort": {
+        "entry_not_loaded": "The TRONITY account is not loaded.",
+        "no_vehicles": "All TRONITY vehicles are already mapped."
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_charge_energy": {
+        "name": "Last charge energy"
+      },
+      "last_charge_cost": {
+        "name": "Last charge cost"
+      },
+      "last_charge_end": {
+        "name": "Last charge end"
+      },
+      "last_charge_category": {
+        "name": "Last charge category",
+        "state": {
+          "home": "Home",
+          "company": "Company",
+          "public": "Public",
+          "private": "Private",
+          "supercharger": "Supercharger",
+          "unassigned": "Without rate"
+        }
+      },
+      "last_charge_location": {
+        "name": "Last charge location"
+      },
+      "last_home_charge_energy": {
+        "name": "Last home charge energy"
+      },
+      "last_home_charge_cost": {
+        "name": "Last home charge refund"
+      },
+      "last_home_charge_end": {
+        "name": "Last home charge end"
+      },
+      "charges_month": {
+        "name": "Charges this month"
+      },
+      "home_charges_month": {
+        "name": "Home charges this month"
+      },
+      "energy_month": {
+        "name": "Energy this month"
+      },
+      "home_energy_month": {
+        "name": "Home energy this month"
+      },
+      "refund_month": {
+        "name": "Refund this month"
+      },
+      "refund_previous_month": {
+        "name": "Refund last month"
+      },
+      "home_energy_previous_month": {
+        "name": "Home energy last month"
+      },
+      "refund_year": {
+        "name": "Refund this year"
+      },
+      "home_energy_year": {
+        "name": "Home energy this year"
+      },
+      "energy_year": {
+        "name": "Energy this year"
+      },
+      "avg_home_charge_energy_month": {
+        "name": "Average home charge"
+      },
+      "loss_factor_month": {
+        "name": "Billed charging losses"
+      },
+      "charging_duration_month": {
+        "name": "Charging time this month"
+      },
+      "home_tariff": {
+        "name": "Home charging rate"
+      },
+      "odometer": {
+        "name": "Odometer"
+      },
+      "battery_capacity": {
+        "name": "Battery capacity"
+      },
+      "last_sync": {
+        "name": "Last manufacturer sync"
+      },
+      "home_charging_state": {
+        "name": "Home charging",
+        "state": {
+          "charging": "Charging",
+          "waiting": "Waiting for TRONITY",
+          "ok": "Reconciled",
+          "deviation": "Deviation",
+          "not_reimbursed": "Not reimbursed",
+          "tronity_only": "Not measured",
+          "no_data": "No data"
+        }
+      },
+      "last_deviation_percent": {
+        "name": "Last deviation"
+      },
+      "last_deviation_energy": {
+        "name": "Last deviation energy"
+      },
+      "last_deviation_cost": {
+        "name": "Last deviation amount"
+      },
+      "deviation_month_percent": {
+        "name": "Deviation this month"
+      },
+      "deviation_month_energy": {
+        "name": "Deviation energy this month"
+      },
+      "deviation_month_cost": {
+        "name": "Deviation amount this month"
+      },
+      "measured_home_energy_month": {
+        "name": "Measured home energy this month"
+      },
+      "measured_sessions_month": {
+        "name": "Measured home charges this month"
+      },
+      "not_reimbursed_month_count": {
+        "name": "Not reimbursed charges this month"
+      },
+      "not_reimbursed_month_energy": {
+        "name": "Not reimbursed energy this month"
+      },
+      "not_reimbursed_month_cost": {
+        "name": "Not reimbursed amount this month"
+      },
+      "actual_cost_month": {
+        "name": "Actual cost this month"
+      },
+      "refund_balance_month": {
+        "name": "Refund minus cost this month"
+      },
+      "session_energy": {
+        "name": "Session energy"
+      },
+      "session_vehicle": {
+        "name": "Charging vehicle"
+      },
+      "last_session_energy": {
+        "name": "Last session energy"
+      },
+      "last_session_end": {
+        "name": "Last session end"
+      },
+      "last_session_vehicle": {
+        "name": "Last session vehicle"
+      },
+      "sessions_month": {
+        "name": "Sessions this month"
+      },
+      "unassigned_energy_month": {
+        "name": "Unassigned energy this month"
+      }
+    },
+    "binary_sensor": {
+      "sync_stale": {
+        "name": "Manufacturer data outdated"
+      },
+      "home_charging": {
+        "name": "Charging at home"
+      },
+      "reconciliation_problem": {
+        "name": "Reconciliation finding"
+      },
+      "charging": {
+        "name": "Charging"
+      }
+    },
+    "calendar": {
+      "charges": {
+        "name": "Charges"
+      }
+    },
+    "event": {
+      "charge": {
+        "name": "Charge events",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "new_charge": "New charge",
+              "new_home_charge": "New home charge",
+              "deviation": "Deviation",
+              "not_reimbursed": "Not reimbursed",
+              "tronity_only": "Not measured"
+            }
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "The portal rejected the login."
+    },
+    "mfa_required": {
+      "message": "The account requires two-factor authentication."
+    },
+    "login_flow_changed": {
+      "message": "The portal login changed."
+    },
+    "cannot_connect": {
+      "message": "Portal not reachable: {error}"
+    }
+  },
+  "issues": {
+    "mfa_required": {
+      "title": "TRONITY: two-factor authentication",
+      "description": "The account of {title} requires two-factor authentication, which the integration does not support yet. Disable it in the portal or wait for an update."
+    },
+    "login_flow_changed": {
+      "title": "TRONITY: login page changed",
+      "description": "The login page of the portal for {title} changed and cannot be used automatically any more. Please update the integration."
+    },
+    "meter_unavailable": {
+      "title": "TRONITY: meter of {charge_point} unavailable",
+      "description": "The energy meter {entity} of the charge point {charge_point} does not exist or does not report energy. Reconciliation of this charge point is paused. Fix the entity or edit the charge point."
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Refresh",
+      "description": "Reads the portal and runs the reconciliation now.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "TRONITY account (optional with a single account)."
+        }
+      }
+    },
+    "get_charges": {
+      "name": "Get charges",
+      "description": "Returns all charges of a period with vehicle, VIN, place, energy, rate and cost.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "TRONITY account (optional with a single account)."
+        },
+        "start": {
+          "name": "From",
+          "description": "Start of the period."
+        },
+        "end": {
+          "name": "To",
+          "description": "End of the period."
+        },
+        "vin": {
+          "name": "VIN",
+          "description": "Only this vehicle."
+        },
+        "category": {
+          "name": "Category",
+          "description": "Only charges of this category."
+        }
+      }
+    },
+    "get_reconciliation": {
+      "name": "Get reconciliation",
+      "description": "Returns the reconciliation of home charges against the measured energy.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Account",
+          "description": "TRONITY account (optional with a single account)."
+        },
+        "start": {
+          "name": "From",
+          "description": "Start of the period."
+        },
+        "end": {
+          "name": "To",
+          "description": "End of the period."
+        },
+        "vin": {
+          "name": "VIN",
+          "description": "Only this vehicle."
+        }
+      }
+    }
+  },
+  "selector": {
+    "category": {
+      "options": {
+        "home": "Home",
+        "company": "Company",
+        "public": "Public",
+        "private": "Private",
+        "supercharger": "Supercharger",
+        "unassigned": "Without rate"
+      }
+    }
+  }
+}

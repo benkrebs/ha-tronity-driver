@@ -1,0 +1,641 @@
+"""Reconcile TRONITY home charges against energy measured at home.
+
+Pure functions without I/O. Inputs are TRONITY charges and meter sessions (with per-vehicle signals such
+as "was in the zone", "was charging", "SoC increase"); the output says per home charge how much energy
+was measured, the deviation, and which measured energy TRONITY did not reimburse.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timedelta, tzinfo
+from enum import StrEnum
+from typing import Any
+
+from .models import Card, Charge
+from .sessions import MeterSession
+
+
+class ChargeStatus(StrEnum):
+    """Reconciliation status of a TRONITY home charge."""
+
+    OK = "ok"
+    DEVIATION = "deviation"
+    TRONITY_ONLY = "tronity_only"
+    NO_DATA = "no_data"
+
+
+class UnreimbursedStatus(StrEnum):
+    """Status of measured energy without a matching TRONITY home charge."""
+
+    WAITING = "waiting"
+    NOT_REIMBURSED = "not_reimbursed"
+
+
+class HomeChargingState(StrEnum):
+    """State of the most recent home charging process of a vehicle."""
+
+    CHARGING = "charging"
+    WAITING = "waiting"
+    OK = "ok"
+    DEVIATION = "deviation"
+    NOT_REIMBURSED = "not_reimbursed"
+    TRONITY_ONLY = "tronity_only"
+    NO_DATA = "no_data"
+
+
+@dataclass(frozen=True, slots=True)
+class ReconcileSettings:
+    """Thresholds of the reconciliation."""
+
+    deviation_percent: float = 10.0
+    deviation_kwh: float = 0.5
+    tolerance: timedelta = timedelta(minutes=10)
+    tronity_wait: timedelta = timedelta(hours=12)
+    min_energy_kwh: float = 0.5
+
+
+@dataclass(frozen=True, slots=True)
+class CandidateSignals:
+    """What Home Assistant knows about a vehicle during a session (``None`` = unknown)."""
+
+    zone: float | None = None
+    """Share of the session the vehicle was in the charge point's zone (0..1)."""
+    charging: float | None = None
+    """Share of the session the vehicle reported "charging" (0..1)."""
+    soc_delta: float | None = None
+    """State-of-charge increase in percentage points."""
+
+    def as_dict(self) -> dict[str, float | None]:
+        """JSON-serialisable representation."""
+        return {"zone": self.zone, "charging": self.charging, "soc_delta": self.soc_delta}
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> CandidateSignals:
+        """Inverse of :meth:`as_dict`."""
+        return cls(zone=data.get("zone"), charging=data.get("charging"), soc_delta=data.get("soc_delta"))
+
+
+@dataclass(frozen=True, slots=True)
+class LoggedSession:
+    """A meter session of a charge point, with price and vehicle signals."""
+
+    charge_point_id: str
+    session: MeterSession
+    price: float | None = None
+    """Electricity price per kWh during the session (for actual cost)."""
+    signals: Mapping[str, CandidateSignals] = field(default_factory=dict)
+
+    @property
+    def id(self) -> str:
+        """Unique id across charge points."""
+        return f"{self.charge_point_id}:{self.session.id}"
+
+    @property
+    def start(self) -> datetime:
+        """Session start."""
+        return self.session.start
+
+    @property
+    def end(self) -> datetime:
+        """Session end."""
+        return self.session.end
+
+    @property
+    def kwh(self) -> float:
+        """Measured energy."""
+        return self.session.kwh
+
+    def as_dict(self) -> dict[str, Any]:
+        """JSON-serialisable representation."""
+        return {
+            **self.session.as_dict(),
+            "charge_point_id": self.charge_point_id,
+            "price": self.price,
+            "signals": {vid: sig.as_dict() for vid, sig in self.signals.items()},
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> LoggedSession:
+        """Inverse of :meth:`as_dict`."""
+        return cls(
+            charge_point_id=str(data["charge_point_id"]),
+            session=MeterSession.from_dict(data),
+            price=data.get("price"),
+            signals={
+                vid: CandidateSignals.from_dict(sig) for vid, sig in (data.get("signals") or {}).items()
+            },
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class Coverage:
+    """Time range for which the session log of a charge point is complete."""
+
+    start: datetime
+    end: datetime
+
+    def covers(self, start: datetime, end: datetime) -> bool:
+        """Whether ``[start, end]`` lies inside the covered range."""
+        return self.start <= start and end <= self.end
+
+
+@dataclass(frozen=True, slots=True)
+class VehicleConfig:
+    """A TRONITY vehicle that takes part in the reconciliation."""
+
+    vehicle_id: str
+    charge_point_ids: tuple[str, ...] = ()
+    """Charge points the vehicle may use; empty means all."""
+    refund_price: float | None = None
+    """Fallback reimbursement price per kWh (active home rate)."""
+
+    def may_use(self, charge_point_id: str) -> bool:
+        """Whether the vehicle may charge at the charge point."""
+        return not self.charge_point_ids or charge_point_id in self.charge_point_ids
+
+
+@dataclass(frozen=True, slots=True)
+class ChargeInput:
+    """A TRONITY charge reduced to what the reconciliation needs."""
+
+    id: str
+    vehicle_id: str
+    start: datetime
+    end: datetime
+    kwh: float
+    is_home: bool
+    cost: float | None = None
+    price: float | None = None
+
+    @classmethod
+    def from_charge(cls, charge: Charge, cards: Mapping[str, Card]) -> ChargeInput:
+        """Build from a parsed charge and the rate map."""
+        price = charge.price_per_kwh
+        if price is None and charge.card_id and (card := cards.get(charge.card_id)):
+            price = card.price_per_kwh(charge.ac)
+        return cls(
+            id=charge.id,
+            vehicle_id=charge.vehicle_id,
+            start=charge.start,
+            end=charge.end,
+            kwh=charge.energy_kwh,
+            is_home=charge.is_home(cards),
+            cost=charge.cost,
+            price=price,
+        )
+
+
+@dataclass(slots=True)
+class ChargeMatch:
+    """Reconciliation result of one TRONITY home charge."""
+
+    charge_id: str
+    vehicle_id: str
+    start: datetime
+    end: datetime
+    window_start: datetime
+    window_end: datetime
+    tronity_kwh: float
+    status: ChargeStatus
+    ha_kwh: float | None = None
+    delta_kwh: float | None = None
+    """TRONITY minus measured (positive: TRONITY reimburses more than measured)."""
+    delta_percent: float | None = None
+    """``delta_kwh`` relative to the measured energy."""
+    delta_cost: float | None = None
+    refund: float | None = None
+    actual_cost: float | None = None
+    session_ids: list[str] = field(default_factory=list)
+
+
+@dataclass(slots=True)
+class UnreimbursedEnergy:
+    """Measured energy of a vehicle that no TRONITY home charge covers."""
+
+    session_id: str
+    vehicle_id: str
+    charge_point_id: str
+    start: datetime
+    end: datetime
+    kwh: float
+    status: UnreimbursedStatus
+    cost: float | None = None
+    """Value of the energy at the reimbursement price."""
+    hint: str | None = None
+    """``geofence`` if TRONITY has a non-home charge at the same time."""
+    tronity_charge_id: str | None = None
+
+
+@dataclass(slots=True)
+class SessionAssignment:
+    """Which vehicle a session was attributed to."""
+
+    session_id: str
+    charge_point_id: str
+    start: datetime
+    end: datetime
+    kwh: float
+    vehicle_id: str | None
+    reason: str
+    matched_kwh: float = 0.0
+    actual_cost: float | None = None
+
+
+@dataclass(slots=True)
+class VehicleMonth:
+    """Monthly reconciliation figures of a vehicle."""
+
+    month: str
+    home_charges: int = 0
+    tronity_home_kwh: float = 0.0
+    refund: float = 0.0
+    matched_charges: int = 0
+    matched_tronity_kwh: float = 0.0
+    matched_ha_kwh: float = 0.0
+    deviation_kwh: float = 0.0
+    deviation_cost: float = 0.0
+    deviation_percent: float | None = None
+    status_counts: dict[str, int] = field(default_factory=dict)
+    not_reimbursed_count: int = 0
+    not_reimbursed_kwh: float = 0.0
+    not_reimbursed_cost: float = 0.0
+    waiting_count: int = 0
+    measured_sessions: int = 0
+    measured_kwh: float = 0.0
+    actual_cost: float | None = None
+    balance: float | None = None
+    """Refund minus actual cost (only with a configured electricity price)."""
+
+
+@dataclass(slots=True)
+class ChargePointMonth:
+    """Monthly figures of a charge point."""
+
+    month: str
+    sessions: int = 0
+    kwh: float = 0.0
+    unassigned_sessions: int = 0
+    unassigned_kwh: float = 0.0
+    actual_cost: float | None = None
+
+
+@dataclass(slots=True)
+class ReconcileResult:
+    """Everything :func:`reconcile` computed."""
+
+    charges: list[ChargeMatch] = field(default_factory=list)
+    unreimbursed: list[UnreimbursedEnergy] = field(default_factory=list)
+    sessions: list[SessionAssignment] = field(default_factory=list)
+    vehicle_months: dict[str, dict[str, VehicleMonth]] = field(default_factory=dict)
+    charge_point_months: dict[str, dict[str, ChargePointMonth]] = field(default_factory=dict)
+
+    def vehicle_month(self, vehicle_id: str, month: str) -> VehicleMonth:
+        """Figures of a month (empty if nothing happened)."""
+        return self.vehicle_months.get(vehicle_id, {}).get(month) or VehicleMonth(month=month)
+
+    def charge_point_month(self, charge_point_id: str, month: str) -> ChargePointMonth:
+        """Figures of a month (empty if nothing happened)."""
+        return self.charge_point_months.get(charge_point_id, {}).get(month) or ChargePointMonth(month=month)
+
+    def last_match(self, vehicle_id: str, *, matched_only: bool = False) -> ChargeMatch | None:
+        """Most recent home charge result of a vehicle."""
+        matches = [
+            m
+            for m in self.charges
+            if m.vehicle_id == vehicle_id
+            and (not matched_only or m.status in (ChargeStatus.OK, ChargeStatus.DEVIATION))
+        ]
+        return max(matches, key=lambda m: m.end) if matches else None
+
+    def last_session(self, charge_point_id: str) -> SessionAssignment | None:
+        """Most recent finished session of a charge point."""
+        sessions = [s for s in self.sessions if s.charge_point_id == charge_point_id]
+        return max(sessions, key=lambda s: s.end) if sessions else None
+
+    def home_charging_state(
+        self, vehicle_id: str
+    ) -> tuple[HomeChargingState | None, ChargeMatch | UnreimbursedEnergy | None]:
+        """State of the latest home charging process (without the live ``charging`` state)."""
+        candidates: list[tuple[datetime, HomeChargingState, ChargeMatch | UnreimbursedEnergy]] = []
+        for match in self.charges:
+            if match.vehicle_id == vehicle_id:
+                candidates.append((match.end, HomeChargingState(match.status.value), match))
+        for item in self.unreimbursed:
+            if item.vehicle_id == vehicle_id:
+                candidates.append((item.end, HomeChargingState(item.status.value), item))
+        if not candidates:
+            return None, None
+        _, state, latest = max(candidates, key=lambda c: c[0])
+        return state, latest
+
+    def as_dict(self) -> dict[str, Any]:
+        """JSON-serialisable representation."""
+        data: dict[str, Any] = jsonable(asdict(self))
+        return data
+
+
+def jsonable(value: Any) -> Any:
+    """Convert datetimes/enums/floats in nested structures to JSON-friendly values."""
+    if isinstance(value, datetime):
+        return value.isoformat()
+    if isinstance(value, StrEnum):
+        return value.value
+    if isinstance(value, float):
+        return round(value, 4)
+    if isinstance(value, dict):
+        return {k: jsonable(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [jsonable(v) for v in value]
+    return value
+
+
+def month_key(when: datetime, tz: tzinfo) -> str:
+    """``YYYY-MM`` of ``when`` in ``tz``."""
+    return when.astimezone(tz).strftime("%Y-%m")
+
+
+def _overlap(a_start: datetime, a_end: datetime, b_start: datetime, b_end: datetime) -> float:
+    return max(0.0, (min(a_end, b_end) - max(a_start, b_start)).total_seconds())
+
+
+def _windows(charges: Sequence[ChargeInput], tolerance: timedelta) -> dict[str, tuple[datetime, datetime]]:
+    """Matching window per home charge, split halfway towards neighbouring charges."""
+    ordered = sorted(charges, key=lambda c: c.start)
+    windows: dict[str, tuple[datetime, datetime]] = {}
+    for index, charge in enumerate(ordered):
+        if not charge.is_home:
+            continue
+        low = charge.start - tolerance
+        high = charge.end + tolerance
+        # split halfway towards the neighbours; for overlapping charges this lies inside the
+        # overlap, so no energy is counted twice
+        if index > 0:
+            previous = ordered[index - 1]
+            low = max(low, previous.end + (charge.start - previous.end) / 2)
+        if index + 1 < len(ordered):
+            following = ordered[index + 1]
+            high = min(high, charge.end + (following.start - charge.end) / 2)
+        windows[charge.id] = (low, max(low, high))
+    return windows
+
+
+def attribute_session(
+    session: LoggedSession,
+    candidates: Iterable[str],
+    tronity_overlap: Mapping[str, float] | None = None,
+) -> tuple[str | None, str]:
+    """Pick the vehicle that most likely charged during ``session``.
+
+    Returns ``(vehicle_id, reason)``; ``vehicle_id`` is ``None`` if no candidate fits or the signals are
+    ambiguous.
+    """
+    tronity_overlap = tronity_overlap or {}
+    scored: list[tuple[float, str]] = []
+    for vehicle_id in candidates:
+        signals = session.signals.get(vehicle_id, CandidateSignals())
+        if signals.zone is not None and signals.zone <= 0.0:
+            continue  # known to be elsewhere
+        if signals.soc_delta is not None and signals.soc_delta <= -1.0:
+            continue  # was discharging
+        if (
+            signals.charging is not None
+            and signals.charging <= 0.0
+            and (signals.soc_delta is None or signals.soc_delta < 1.0)
+            and tronity_overlap.get(vehicle_id, 0.0) <= 0.0
+        ):
+            continue  # reported "not charging" and nothing else says otherwise
+        score = 3.0 * tronity_overlap.get(vehicle_id, 0.0)
+        score += 2.0 * (signals.charging or 0.0)
+        score += 2.0 if signals.soc_delta is not None and signals.soc_delta >= 1.0 else 0.0
+        score += 1.0 * (signals.zone or 0.0)
+        scored.append((score, vehicle_id))
+    if not scored:
+        return None, "no_candidate"
+    if len(scored) == 1:
+        return scored[0][1], "only_candidate"
+    scored.sort(reverse=True)
+    if scored[0][0] - scored[1][0] >= 0.5:
+        return scored[0][1], "signals"
+    return None, "ambiguous"
+
+
+def reconcile(
+    *,
+    vehicles: Sequence[VehicleConfig],
+    charges: Sequence[ChargeInput],
+    sessions: Sequence[LoggedSession],
+    coverage: Mapping[str, Coverage],
+    now: datetime,
+    tz: tzinfo,
+    settings: ReconcileSettings | None = None,
+) -> ReconcileResult:
+    """Reconcile home charges of ``vehicles`` against measured ``sessions``."""
+    settings = settings or ReconcileSettings()
+    result = ReconcileResult()
+    configs = {v.vehicle_id: v for v in vehicles}
+
+    charges_by_vehicle: dict[str, list[ChargeInput]] = defaultdict(list)
+    for charge in charges:
+        if charge.vehicle_id in configs:
+            charges_by_vehicle[charge.vehicle_id].append(charge)
+    windows: dict[str, tuple[datetime, datetime]] = {}
+    home_windows_by_vehicle: dict[str, list[tuple[datetime, datetime]]] = defaultdict(list)
+    for vehicle_id, vehicle_charges in charges_by_vehicle.items():
+        vehicle_windows = _windows(vehicle_charges, settings.tolerance)
+        windows.update(vehicle_windows)
+        home_windows_by_vehicle[vehicle_id] = list(vehicle_windows.values())
+
+    # 1. attribute sessions
+    assigned: dict[str, list[LoggedSession]] = defaultdict(list)
+    assignments: dict[str, SessionAssignment] = {}
+    for logged in sorted(sessions, key=lambda s: s.start):
+        candidates = [v.vehicle_id for v in vehicles if v.may_use(logged.charge_point_id)]
+        duration = max(logged.session.duration.total_seconds(), 1.0)
+        overlap = {
+            vid: min(
+                1.0,
+                sum(
+                    _overlap(logged.start, logged.end, low, high)
+                    for low, high in home_windows_by_vehicle.get(vid, [])
+                )
+                / duration,
+            )
+            for vid in candidates
+        }
+        chosen, reason = attribute_session(logged, candidates, overlap)
+        assignment = SessionAssignment(
+            session_id=logged.id,
+            charge_point_id=logged.charge_point_id,
+            start=logged.start,
+            end=logged.end,
+            kwh=logged.kwh,
+            vehicle_id=chosen,
+            reason=reason,
+            actual_cost=logged.kwh * logged.price if logged.price is not None else None,
+        )
+        assignments[logged.id] = assignment
+        result.sessions.append(assignment)
+        if chosen:
+            assigned[chosen].append(logged)
+
+    # 2. match home charges
+    for vehicle_id, vehicle_charges in charges_by_vehicle.items():
+        config = configs[vehicle_id]
+        allowed_cps = [cp for cp in coverage if config.may_use(cp)]
+        for charge in sorted(vehicle_charges, key=lambda c: c.start):
+            if not charge.is_home:
+                continue
+            low, high = windows[charge.id]
+            match = ChargeMatch(
+                charge_id=charge.id,
+                vehicle_id=vehicle_id,
+                start=charge.start,
+                end=charge.end,
+                window_start=low,
+                window_end=high,
+                tronity_kwh=charge.kwh,
+                status=ChargeStatus.NO_DATA,
+                refund=charge.cost,
+            )
+            result.charges.append(match)
+            measured = 0.0
+            cost = 0.0
+            cost_known = True
+            for logged in assigned.get(vehicle_id, []):
+                energy = logged.session.energy_between(low, high)
+                if energy <= 0:
+                    continue
+                measured += energy
+                assignments[logged.id].matched_kwh += energy
+                match.session_ids.append(logged.id)
+                if logged.price is None:
+                    cost_known = False
+                else:
+                    cost += energy * logged.price
+            covered = bool(allowed_cps) and all(coverage[cp].covers(low, high) for cp in allowed_cps)
+            if not covered:
+                continue  # NO_DATA: a charge point the vehicle may have used lacks complete data
+            match.ha_kwh = measured
+            match.actual_cost = cost if cost_known and match.session_ids else None
+            if measured < settings.min_energy_kwh:
+                match.status = (
+                    ChargeStatus.TRONITY_ONLY if charge.kwh >= settings.min_energy_kwh else ChargeStatus.OK
+                )
+                continue
+            delta = charge.kwh - measured
+            match.delta_kwh = delta
+            match.delta_percent = delta / measured * 100
+            price = charge.price if charge.price is not None else config.refund_price
+            match.delta_cost = delta * price if price is not None else None
+            deviates = (
+                abs(match.delta_percent) > settings.deviation_percent and abs(delta) > settings.deviation_kwh
+            )
+            match.status = ChargeStatus.DEVIATION if deviates else ChargeStatus.OK
+
+    # 3. measured energy without TRONITY home charge
+    for vehicle_id, vehicle_sessions in assigned.items():
+        config = configs[vehicle_id]
+        others = [c for c in charges_by_vehicle.get(vehicle_id, []) if not c.is_home]
+        for logged in vehicle_sessions:
+            unmatched = logged.kwh - assignments[logged.id].matched_kwh
+            if unmatched < settings.min_energy_kwh:
+                continue
+            status = (
+                UnreimbursedStatus.WAITING
+                if now < logged.end + settings.tronity_wait
+                else UnreimbursedStatus.NOT_REIMBURSED
+            )
+            geofence = next(
+                (
+                    c
+                    for c in others
+                    if _overlap(
+                        logged.start,
+                        logged.end,
+                        c.start - settings.tolerance,
+                        c.end + settings.tolerance,
+                    )
+                    > 0
+                ),
+                None,
+            )
+            result.unreimbursed.append(
+                UnreimbursedEnergy(
+                    session_id=logged.id,
+                    vehicle_id=vehicle_id,
+                    charge_point_id=logged.charge_point_id,
+                    start=logged.start,
+                    end=logged.end,
+                    kwh=unmatched,
+                    status=status,
+                    cost=unmatched * config.refund_price if config.refund_price is not None else None,
+                    hint="geofence" if geofence else None,
+                    tronity_charge_id=geofence.id if geofence else None,
+                )
+            )
+
+    _aggregate(result, tz)
+    return result
+
+
+def _aggregate(result: ReconcileResult, tz: tzinfo) -> None:
+    vehicle_months: dict[str, dict[str, VehicleMonth]] = defaultdict(dict)
+
+    def vmonth(vehicle_id: str, when: datetime) -> VehicleMonth:
+        key = month_key(when, tz)
+        months = vehicle_months[vehicle_id]
+        if key not in months:
+            months[key] = VehicleMonth(month=key)
+        return months[key]
+
+    for match in result.charges:
+        summary = vmonth(match.vehicle_id, match.start)
+        summary.home_charges += 1
+        summary.tronity_home_kwh += match.tronity_kwh
+        summary.refund += match.refund or 0.0
+        summary.status_counts[match.status.value] = summary.status_counts.get(match.status.value, 0) + 1
+        if match.status in (ChargeStatus.OK, ChargeStatus.DEVIATION) and match.ha_kwh:
+            summary.matched_charges += 1
+            summary.matched_tronity_kwh += match.tronity_kwh
+            summary.matched_ha_kwh += match.ha_kwh
+            summary.deviation_kwh += match.delta_kwh or 0.0
+            summary.deviation_cost += match.delta_cost or 0.0
+    for item in result.unreimbursed:
+        summary = vmonth(item.vehicle_id, item.start)
+        if item.status is UnreimbursedStatus.WAITING:
+            summary.waiting_count += 1
+            continue
+        summary.not_reimbursed_count += 1
+        summary.not_reimbursed_kwh += item.kwh
+        summary.not_reimbursed_cost += item.cost or 0.0
+    for session in result.sessions:
+        if session.vehicle_id is None:
+            continue
+        summary = vmonth(session.vehicle_id, session.start)
+        summary.measured_sessions += 1
+        summary.measured_kwh += session.kwh
+        if session.actual_cost is not None:
+            summary.actual_cost = (summary.actual_cost or 0.0) + session.actual_cost
+    for months in vehicle_months.values():
+        for summary in months.values():
+            if summary.matched_ha_kwh > 0:
+                summary.deviation_percent = summary.deviation_kwh / summary.matched_ha_kwh * 100
+            if summary.actual_cost is not None:
+                summary.balance = summary.refund - summary.actual_cost
+    result.vehicle_months = dict(vehicle_months)
+
+    cp_months: dict[str, dict[str, ChargePointMonth]] = defaultdict(dict)
+    for session in result.sessions:
+        key = month_key(session.start, tz)
+        cp_summary = cp_months[session.charge_point_id].setdefault(key, ChargePointMonth(month=key))
+        cp_summary.sessions += 1
+        cp_summary.kwh += session.kwh
+        if session.vehicle_id is None:
+            cp_summary.unassigned_sessions += 1
+            cp_summary.unassigned_kwh += session.kwh
+        if session.actual_cost is not None:
+            cp_summary.actual_cost = (cp_summary.actual_cost or 0.0) + session.actual_cost
+    result.charge_point_months = dict(cp_months)

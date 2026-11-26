@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv venv --python 3.14
+      - run: uv pip install -e lib "pytest-homeassistant-custom-component==0.13.375" ruff mypy
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy lib/src
+      - run: uv run mypy --explicit-package-bases custom_components/tronity_driver
+
+  library:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv venv --python ${{ matrix.python }}
+      - run: uv pip install -e lib pytest pytest-asyncio pytest-cov
+      - run: uv run pytest lib/tests --cov=tronity_driver --cov-fail-under=85
+
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv venv --python 3.14
+      - run: uv pip install -e lib "pytest-homeassistant-custom-component==0.13.375"
+      - run: uv run pytest tests
+
+  versions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Library, manifest and requirement versions match
+        run: |
+          lib=$(grep -m1 '^version' lib/pyproject.toml | cut -d'"' -f2)
+          const=$(grep -m1 '__version__' lib/src/tronity_driver/const.py | cut -d'"' -f2)
+          manifest=$(jq -r .version custom_components/tronity_driver/manifest.json)
+          req=$(jq -r '.requirements[0]' custom_components/tronity_driver/manifest.json)
+          echo "lib=$lib const=$const manifest=$manifest req=$req"
+          test "$lib" = "$const" && test "$lib" = "$manifest" && test "$req" = "tronity-driver==$lib"
+
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration

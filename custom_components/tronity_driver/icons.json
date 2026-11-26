@@ -1,0 +1,158 @@
+{
+  "entity": {
+    "sensor": {
+      "last_charge_energy": {
+        "default": "mdi:ev-station"
+      },
+      "last_charge_category": {
+        "default": "mdi:tag"
+      },
+      "last_charge_location": {
+        "default": "mdi:map-marker"
+      },
+      "last_home_charge_energy": {
+        "default": "mdi:home-lightning-bolt"
+      },
+      "charges_month": {
+        "default": "mdi:counter"
+      },
+      "home_charges_month": {
+        "default": "mdi:home-import-outline"
+      },
+      "home_energy_month": {
+        "default": "mdi:home-lightning-bolt-outline"
+      },
+      "refund_month": {
+        "default": "mdi:cash-refund"
+      },
+      "refund_previous_month": {
+        "default": "mdi:cash-refund"
+      },
+      "refund_year": {
+        "default": "mdi:cash-refund"
+      },
+      "avg_home_charge_energy_month": {
+        "default": "mdi:chart-bell-curve"
+      },
+      "loss_factor_month": {
+        "default": "mdi:transmission-tower-export"
+      },
+      "home_tariff": {
+        "default": "mdi:currency-eur"
+      },
+      "odometer": {
+        "default": "mdi:counter"
+      },
+      "last_sync": {
+        "default": "mdi:cloud-sync"
+      },
+      "home_charging_state": {
+        "default": "mdi:home-lightning-bolt",
+        "state": {
+          "charging": "mdi:battery-charging",
+          "waiting": "mdi:timer-sand",
+          "ok": "mdi:check-circle",
+          "deviation": "mdi:alert",
+          "not_reimbursed": "mdi:cash-remove",
+          "tronity_only": "mdi:help-circle",
+          "no_data": "mdi:database-off"
+        }
+      },
+      "last_deviation_percent": {
+        "default": "mdi:percent"
+      },
+      "last_deviation_energy": {
+        "default": "mdi:delta"
+      },
+      "last_deviation_cost": {
+        "default": "mdi:cash-minus"
+      },
+      "deviation_month_percent": {
+        "default": "mdi:percent"
+      },
+      "deviation_month_energy": {
+        "default": "mdi:delta"
+      },
+      "deviation_month_cost": {
+        "default": "mdi:cash-minus"
+      },
+      "measured_home_energy_month": {
+        "default": "mdi:meter-electric"
+      },
+      "measured_sessions_month": {
+        "default": "mdi:counter"
+      },
+      "not_reimbursed_month_count": {
+        "default": "mdi:cash-remove"
+      },
+      "not_reimbursed_month_energy": {
+        "default": "mdi:cash-remove"
+      },
+      "not_reimbursed_month_cost": {
+        "default": "mdi:cash-remove"
+      },
+      "actual_cost_month": {
+        "default": "mdi:cash"
+      },
+      "refund_balance_month": {
+        "default": "mdi:scale-balance"
+      },
+      "session_energy": {
+        "default": "mdi:ev-plug-type2"
+      },
+      "session_vehicle": {
+        "default": "mdi:car-electric"
+      },
+      "last_session_energy": {
+        "default": "mdi:ev-plug-type2"
+      },
+      "last_session_vehicle": {
+        "default": "mdi:car-electric"
+      },
+      "sessions_month": {
+        "default": "mdi:counter"
+      },
+      "energy_month": {
+        "default": "mdi:lightning-bolt"
+      },
+      "unassigned_energy_month": {
+        "default": "mdi:help-rhombus"
+      }
+    },
+    "binary_sensor": {
+      "sync_stale": {
+        "default": "mdi:cloud-check",
+        "state": {
+          "on": "mdi:cloud-alert"
+        }
+      },
+      "reconciliation_problem": {
+        "default": "mdi:check-circle",
+        "state": {
+          "on": "mdi:alert"
+        }
+      }
+    },
+    "calendar": {
+      "charges": {
+        "default": "mdi:calendar-clock"
+      }
+    },
+    "event": {
+      "charge": {
+        "default": "mdi:ev-station"
+      }
+    }
+  },
+  "services": {
+    "refresh": {
+      "service": "mdi:refresh"
+    },
+    "get_charges": {
+      "service": "mdi:format-list-bulleted"
+    },
+    "get_reconciliation": {
+      "service": "mdi:scale-balance"
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+ "id": "000000000000000000000001",
+ "firstName": "Max",
+ "lastName": "Mustermann",
+ "email": "driver@example.com",
+ "language": "de",
+ "currency": "EUR",
+ "unit": "km",
+ "unitTemp": "C",
+ "time": "24",
+ "chargesSetting": {
+  "type": true,
+  "duration": true,
+  "charged": true,
+  "battery": true,
+  "range": true,
+  "max": true,
+  "cost": true,
+  "tags": true,
+  "card": true,
+  "co2": true,
+  "odometer": true,
+  "co2Saved": false,
+  "comment": false,
+  "pageSize": 10
+ },
+ "terms": [
+  {
+   "version": "2023-05-25",
+   "versionPrivacyFleet": "April 2026 (v2.2)",
+   "timestamp": "2026-10-01T14:35:52.406Z"
+  }
+ ],
+ "paymentRecipient": "Max Mustermann",
+ "iban": "DE00000000000000000000",
+ "bic": "XXXXDEXX",
+ "fleetId": "00000000-0000-4000-8000-000000000002",
+ "partner": "BMW",
+ "createdAt": "2026-10-01T14:35:53.833Z"
+}

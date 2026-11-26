@@ -1,0 +1,327 @@
+"""Reconciliation: measured home charging sessions vs. TRONITY home charges."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime, timedelta
+
+from homeassistant.config_entries import ConfigSubentry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
+
+from tronity_driver.reconcile import (
+    CandidateSignals,
+    ChargeInput,
+    ChargeStatus,
+    Coverage,
+    LoggedSession,
+    ReconcileResult,
+    ReconcileSettings,
+    UnreimbursedStatus,
+    VehicleConfig,
+    reconcile,
+)
+from tronity_driver.sessions import SessionSettings, detect_sessions
+
+from .const import (
+    CONF_BACKFILL_DAYS,
+    CONF_CHARGING_ENTITY,
+    CONF_DEVIATION_KWH,
+    CONF_DEVIATION_PERCENT,
+    CONF_ENERGY_ENTITY,
+    CONF_LOCATION_ENTITY,
+    CONF_MAX_GAP,
+    CONF_MIN_POWER,
+    CONF_MIN_SESSION_KWH,
+    CONF_POWER_ENTITY,
+    CONF_PRICE_ENTITY,
+    CONF_PRICE_FIXED,
+    CONF_SOC_ENTITY,
+    CONF_TOLERANCE,
+    CONF_TRONITY_WAIT,
+    CONF_ZONE,
+    DOMAIN,
+    EVENT_TYPE_DEVIATION,
+    EVENT_TYPE_NOT_REIMBURSED,
+    EVENT_TYPE_TRONITY_ONLY,
+    LOGGER,
+    RECENT_EVENT_AGE,
+    RECONCILE_INTERVAL,
+    SESSION_RETENTION,
+)
+from .data import (
+    TronityConfigEntry,
+    TronityStore,
+    allowed_charge_points,
+    charge_points,
+    options,
+    vehicle_mappings,
+)
+from .events import async_emit_event, match_payload
+from .recorder_data import (
+    async_candidate_signals,
+    async_meter_readings,
+    async_power_samples,
+    async_price,
+    energy_factor,
+)
+from .statistics import update_reconciliation_statistics, update_tronity_statistics
+
+
+def _parse(value: object) -> datetime | None:
+    return dt_util.parse_datetime(value) if isinstance(value, str) else None
+
+
+class ReconciliationCoordinator(DataUpdateCoordinator[ReconcileResult]):
+    """Keeps the session log of every charge point and reconciles it."""
+
+    config_entry: TronityConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: TronityConfigEntry, store: TronityStore) -> None:
+        """Initialize."""
+        super().__init__(
+            hass,
+            LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN} reconciliation",
+            update_interval=RECONCILE_INTERVAL,
+        )
+        self.store = store
+        self.sessions: list[LoggedSession] = []
+        self.coverage: dict[str, Coverage] = {}
+        self.quality: dict[str, str] = {}
+        opts = options(entry)
+        self.session_settings = SessionSettings(
+            min_power_w=float(opts[CONF_MIN_POWER]),
+            max_gap=timedelta(minutes=float(opts[CONF_MAX_GAP])),
+            min_energy_kwh=float(opts[CONF_MIN_SESSION_KWH]),
+        )
+        self.settings = ReconcileSettings(
+            deviation_percent=float(opts[CONF_DEVIATION_PERCENT]),
+            deviation_kwh=float(opts[CONF_DEVIATION_KWH]),
+            tolerance=timedelta(minutes=float(opts[CONF_TOLERANCE])),
+            tronity_wait=timedelta(hours=float(opts[CONF_TRONITY_WAIT])),
+            min_energy_kwh=float(opts[CONF_MIN_SESSION_KWH]),
+        )
+        self.backfill = timedelta(days=float(opts[CONF_BACKFILL_DAYS]))
+        self._lock = asyncio.Lock()
+
+    async def _async_update_data(self) -> ReconcileResult:
+        async with self._lock:
+            return await self._update()
+
+    async def _update(self) -> ReconcileResult:
+        entry = self.config_entry
+        now = dt_util.utcnow()
+        tronity = entry.runtime_data.coordinator.data
+        if tronity is not None:
+            update_tronity_statistics(self.hass, self.store, tronity)
+
+        cps = charge_points(entry)
+        for cp_id in list(self.store.sessions["charge_points"]):
+            if cp_id not in cps:  # charge point was removed
+                del self.store.sessions["charge_points"][cp_id]
+                self.store.save_sessions()
+        self.coverage = {}
+        for cp_id in cps:
+            try:
+                await self._ingest(cp_id, now)
+            except Exception:
+                # nothing was advanced; the coverage below still reflects what the log contains
+                LOGGER.exception("Reading the meter of charge point %s failed", cps[cp_id].title)
+            if log := self.store.charge_point_log(cp_id):
+                start, end = _parse(log["log_start"]), _parse(log["processed_until"])
+                if start and end and end > start:
+                    self.coverage[cp_id] = Coverage(start=start, end=end)
+                self.quality[cp_id] = log.get("quality", "state")
+
+        self.sessions = [
+            LoggedSession.from_dict(raw)
+            for cp_id in cps
+            for raw in (self.store.charge_point_log(cp_id) or {}).get("sessions", [])
+        ]
+        mappings = vehicle_mappings(entry)
+        vehicles = []
+        charges: list[ChargeInput] = []
+        if tronity is not None:
+            for vehicle_id, mapping in mappings.items():
+                card = tronity.home_card(vehicle_id)
+                vehicles.append(
+                    VehicleConfig(
+                        vehicle_id=vehicle_id,
+                        charge_point_ids=tuple(allowed_charge_points(entry, mapping)),
+                        refund_price=card.price_per_kwh(True) if card else None,
+                    )
+                )
+            charges = [
+                ChargeInput.from_charge(c, tronity.cards)
+                for c in tronity.charges.values()
+                if c.vehicle_id in mappings
+            ]
+        result = reconcile(
+            vehicles=vehicles,
+            charges=charges,
+            sessions=self.sessions,
+            coverage=self.coverage,
+            now=now,
+            tz=dt_util.get_default_time_zone(),
+            settings=self.settings,
+        )
+        self._emit(result, now, first=self.data is None)
+        if tronity is not None:
+            update_reconciliation_statistics(self.hass, self.store, tronity, result, self.sessions, mappings)
+        return result
+
+    def _meter_ok(self, cp_id: str) -> bool:
+        """Whether the meter of a charge point exists and reports energy right now."""
+        subentry = self.config_entry.subentries[cp_id]
+        energy_entity: str = subentry.data[CONF_ENERGY_ENTITY]
+        state = self.hass.states.get(energy_entity)
+        valid = state is not None and energy_factor(self.hass, energy_entity) is not None
+        issue_id = f"meter_unavailable_{cp_id}"
+        if valid:
+            ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+        else:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                issue_id,
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="meter_unavailable",
+                translation_placeholders={"charge_point": subentry.title, "entity": energy_entity},
+            )
+        # a temporarily unavailable meter is no error, but nothing can be confirmed for now
+        return valid and state is not None and state.state not in ("unknown", "unavailable")
+
+    async def _signals(
+        self, cp_id: str, mappings: dict[str, ConfigSubentry], start: datetime, end: datetime
+    ) -> dict[str, CandidateSignals]:
+        zone = self.config_entry.subentries[cp_id].data.get(CONF_ZONE) or "zone.home"
+        return {
+            vid: await async_candidate_signals(
+                self.hass,
+                zone=zone,
+                location_entity=m.data.get(CONF_LOCATION_ENTITY),
+                charging_entity=m.data.get(CONF_CHARGING_ENTITY),
+                soc_entity=m.data.get(CONF_SOC_ENTITY),
+                start=start,
+                end=end,
+            )
+            for vid, m in mappings.items()
+        }
+
+    async def _ingest(self, cp_id: str, now: datetime) -> None:
+        """Append finished sessions of a charge point to its log."""
+        entry = self.config_entry
+        subentry = entry.subentries[cp_id]
+        energy_entity: str = subentry.data[CONF_ENERGY_ENTITY]
+        mappings = {
+            vid: m for vid, m in vehicle_mappings(entry).items() if cp_id in allowed_charge_points(entry, m)
+        }
+        existing = self.store.charge_point_log(cp_id)
+        log = existing or {
+            "log_start": (now - self.backfill).isoformat(),
+            "processed_until": (now - self.backfill).isoformat(),
+            "sessions": [],
+        }
+        log_start = _parse(log["log_start"]) or now - self.backfill
+        processed = _parse(log["processed_until"]) or log_start
+        changed = False
+
+        if self._meter_ok(cp_id) and now - processed > timedelta(minutes=1):
+            readings, quality = await async_meter_readings(self.hass, energy_entity, processed, now)
+            if readings:
+                if existing is None:
+                    # the log only covers the time the meter has data for
+                    log_start = max(log_start, min(r.ts for r in readings))
+                    log["log_start"] = log_start.isoformat()
+                power_entity = subentry.data.get(CONF_POWER_ENTITY)
+                power = (
+                    await async_power_samples(self.hass, power_entity, processed, now)
+                    if power_entity and quality == "state"
+                    else None
+                )
+                detection = detect_sessions(
+                    readings, now=now, settings=self.session_settings, power=power or None
+                )
+                ends = [end for s in log["sessions"] if (end := _parse(s["end"])) is not None]
+                known_end = max(ends, default=None)
+                for session in detection.sessions:
+                    if known_end and session.start < known_end:
+                        continue
+                    price = await async_price(
+                        self.hass,
+                        price_entity=subentry.data.get(CONF_PRICE_ENTITY),
+                        price_fixed=subentry.data.get(CONF_PRICE_FIXED),
+                        start=session.start,
+                        end=session.end,
+                    )
+                    logged = LoggedSession(
+                        charge_point_id=cp_id,
+                        session=session,
+                        price=price,
+                        signals=await self._signals(cp_id, mappings, session.start, session.end),
+                    )
+                    log["sessions"].append(logged.as_dict())
+                log["processed_until"] = max(processed, detection.resume_at).isoformat()
+                if quality == "hour" or "quality" not in log:
+                    log["quality"] = quality
+                changed = True
+
+        # vehicles mapped after a session was logged: look up their signals once
+        for raw in log["sessions"]:
+            known = raw.setdefault("signals", {})
+            missing = {vid: m for vid, m in mappings.items() if vid not in known}
+            if missing:
+                start, end = _parse(raw["start"]), _parse(raw["end"])
+                if start and end:
+                    signals = await self._signals(cp_id, missing, start, end)
+                    known.update({vid: sig.as_dict() for vid, sig in signals.items()})
+                    changed = True
+
+        # sessions are kept for good (cumulative statistics); old ones only lose their fine profile
+        compact_before = now - SESSION_RETENTION
+        for raw in log["sessions"]:
+            end = _parse(raw["end"])
+            if end and end < compact_before and len(raw.get("profile", [])) > 2:
+                raw["profile"] = [raw["profile"][0], raw["profile"][-1]]
+                changed = True
+        if changed or existing is None:
+            self.store.set_charge_point_log(cp_id, log)
+
+    def _emit(self, result: ReconcileResult, now: datetime, *, first: bool) -> None:
+        """Fire events for new findings (silently mark old ones on the first run)."""
+        entry = self.config_entry
+        for match in result.charges:
+            event_type = {
+                ChargeStatus.DEVIATION: EVENT_TYPE_DEVIATION,
+                ChargeStatus.TRONITY_ONLY: EVENT_TYPE_TRONITY_ONLY,
+            }.get(match.status)
+            if event_type is None:
+                continue
+            async_emit_event(
+                self.hass,
+                entry,
+                self.store,
+                key=f"{event_type}:{match.charge_id}",
+                vehicle_id=match.vehicle_id,
+                event_type=event_type,
+                data=match_payload(match),
+                fire=not first or now - match.end < RECENT_EVENT_AGE,
+            )
+        for item in result.unreimbursed:
+            if item.status is not UnreimbursedStatus.NOT_REIMBURSED:
+                continue
+            async_emit_event(
+                self.hass,
+                entry,
+                self.store,
+                key=f"{EVENT_TYPE_NOT_REIMBURSED}:{item.session_id}",
+                vehicle_id=item.vehicle_id,
+                event_type=EVENT_TYPE_NOT_REIMBURSED,
+                data=match_payload(item),
+                fire=not first or now - item.end < RECENT_EVENT_AGE,
+            )

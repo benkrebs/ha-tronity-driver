@@ -1,0 +1,17 @@
+[
+ {
+  "id": "00000000-0000-4000-8000-000000000005",
+  "address": "Musterstraße 1, Musterstadt 12345",
+  "countryIso": "DE",
+  "location": {
+   "type": "Point",
+   "coordinates": [
+    11.8,
+    48.1
+   ]
+  },
+  "archived": false,
+  "createdAt": "2026-10-01T14:40:28.286Z",
+  "updatedAt": "2026-11-09T14:12:00.337Z"
+ }
+]

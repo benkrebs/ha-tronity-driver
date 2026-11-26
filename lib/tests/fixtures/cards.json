@@ -1,0 +1,57 @@
+[
+ {
+  "id": "00000000-0000-4000-8000-000000000003-00000000-0000-4000-8000-000000000004",
+  "name": "Laden Zuhause 2026",
+  "country": "DE",
+  "url": null,
+  "category": "Home",
+  "integration": null,
+  "currency": "EUR",
+  "operators": null,
+  "flat": 0,
+  "base": 0,
+  "loss": null,
+  "color": "#4612d3",
+  "prices": [
+   {
+    "ac": true,
+    "price": 0.34,
+    "country": "DE",
+    "unit": "kWh",
+    "offset": 120,
+    "timezone": "Europe/Berlin"
+   },
+   {
+    "ac": false,
+    "price": 0.34,
+    "country": "DE",
+    "unit": "kWh",
+    "offset": 120,
+    "timezone": "Europe/Berlin"
+   }
+  ],
+  "renewable": false,
+  "active": true,
+  "default": false,
+  "startDate": "2025-12-31T23:00:00.000Z",
+  "endDate": "2026-12-31T22:59:59.999Z",
+  "RFID": null,
+  "fleet": true,
+  "fleetCheckInterval": null,
+  "fleetChecks": [],
+  "address": "Musterstraße 1, Musterstadt 12345",
+  "addressLocation": {
+   "type": "Point",
+   "coordinates": [
+    11.8,
+    48.1
+   ]
+  },
+  "addressId": "00000000-0000-4000-8000-000000000005",
+  "userId": "000000000000000000000001",
+  "vehicleId": "00000000-0000-4000-8000-000000000001",
+  "radius": 15,
+  "createdAt": "2026-10-01T15:23:38.971Z",
+  "updatedAt": "2026-10-01T15:28:32.034Z"
+ }
+]

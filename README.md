@@ -1,0 +1,94 @@
+# TRONITY Driver for Home Assistant
+
+Brings your **TRONITY Driver** portal (e.g. `https://lim.tronity.io`, used by fleets to reimburse home charging)
+into Home Assistant and **reconciles the reimbursed home charges against the energy your own meter measured**.
+
+- Every TRONITY vehicle becomes a device: last charge (energy, cost, place, category), monthly/yearly energy and
+  refund, home charging rate, odometer, a calendar with all charges, and an event entity for new charges.
+- Add any number of **charge points** (Shelly plug, wallbox, sub-meter …) and **map vehicles** to their Home
+  Assistant entities (state of charge, location, charging status). Several vehicles can share a charge point.
+- Per home charge: measured vs. billed energy, deviation in %, kWh and money, and a configurable "conspicuous"
+  threshold (sliders). Measured home charging that TRONITY did not reimburse is detected as well.
+- Long-term statistics back-dated to when charging happened (Energy dashboard ready).
+
+> Uses the portal's internal API (not officially documented). The integration only reads your own data and polls
+> gently; the login is reused for days.
+
+<!-- ha-marketplace:exclude-start -->
+## Installation
+
+**Marketplace / HACS:** add `https://github.com/benkrebs/ha-tronity-driver` as a custom repository (category
+*Integration*), install *TRONITY Driver*, then add the integration under *Settings → Devices & services*.
+
+[![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=tronity_driver)
+
+**Manual:** copy `custom_components/tronity_driver` into your `config/custom_components` folder and restart.
+<!-- ha-marketplace:exclude-end -->
+
+## Configuration
+
+1. **Account** – email, password and portal URL of the TRONITY Driver portal.
+2. **Charge point** (button *Add charge point* on the integration page) – the cumulative energy sensor
+   (kWh) that measures home charging; optionally a power sensor (exact session boundaries), the zone, and an
+   electricity price (entity or fixed) for the actual cost. Replacing a Shelly by a wallbox later? Add a new
+   charge point.
+3. **Vehicle mapping** (button *Map vehicle*) – pick the TRONITY vehicle; the matching Home Assistant vehicle
+   device is suggested via the VIN and its state-of-charge, location and charging entities are pre-filled.
+   With one vehicle per charge point no signal is needed.
+4. **Options** – polling interval, manufacturer sync, deviation thresholds, time tolerance, waiting time for
+   TRONITY, session detection (minimum power, pause, minimum energy) and history import.
+
+## Entities
+
+| Device | Highlights |
+|---|---|
+| Vehicle (always) | last charge energy/cost/end/category/location, last home charge, charges & home charges this month, energy/home energy/refund this month, last month, this year, average home charge, billed charging losses, charging time, home rate, odometer, calendar, charge events |
+| Vehicle (mapped) | *Home charging* state (`charging`, `waiting`, `ok`, `deviation`, `not_reimbursed`, `tronity_only`, `no_data`), charging at home, last deviation (% / kWh / money), monthly deviation, measured home energy and sessions, not reimbursed count/energy/amount, actual cost and refund balance (with a price), reconciliation finding |
+| Charge point | charging, current session energy and vehicle, last session, sessions/energy this month, unassigned energy |
+
+Events (`event` entity and bus event `tronity_driver_event`): `new_charge`, `new_home_charge`, `deviation`,
+`not_reimbursed`, `tronity_only`.
+
+## Actions
+
+- `tronity_driver.refresh` – read the portal and reconcile now.
+- `tronity_driver.get_charges` – all charges of a period (VIN, place, energy, rate, cost) as response data.
+- `tronity_driver.get_reconciliation` – per-charge reconciliation, unreimbursed sessions and monthly figures.
+
+```yaml
+automation:
+  - alias: Notify about reimbursement deviations
+    triggers:
+      - trigger: state
+        entity_id: event.x3_charge_events
+    conditions:
+      - condition: template
+        value_template: "{{ trigger.to_state.attributes.event_type in ['deviation', 'not_reimbursed'] }}"
+    actions:
+      - action: notify.mobile_app_phone
+        data:
+          message: >
+            {{ trigger.to_state.attributes.event_type }}:
+            TRONITY {{ trigger.to_state.attributes.tronity_kwh | default('-') }} kWh,
+            measured {{ trigger.to_state.attributes.ha_kwh | default(trigger.to_state.attributes.kwh) }} kWh
+```
+
+## Library and CLI
+
+The portal client is a separate package, [`tronity-driver`](lib/README.md):
+
+```bash
+pip install tronity-driver
+tronity-driver --secrets .secrets charges --from 2026-10-01 --home-only --format csv
+```
+
+## Development
+
+```bash
+uv venv --python 3.14 && uv pip install -e lib "pytest-homeassistant-custom-component==0.13.375" ruff mypy
+.venv/bin/pytest lib/tests && .venv/bin/pytest tests
+```
+
+Releases: bump the version in `lib/pyproject.toml`, `lib/src/tronity_driver/const.py` and `manifest.json`
+(incl. the requirement), push a tag `vX.Y.Z` – the workflow publishes the library to PyPI and creates the GitHub
+release the Marketplace installs.

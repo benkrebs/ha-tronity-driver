@@ -1,0 +1,507 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "TRONITY Driver verbinden",
+        "description": "Melde dich mit dem Konto des TRONITY-Driver-Portals ({portal}) an. Die Sitzung wird wiederverwendet; das Passwort wird nur für eine erneute Anmeldung benötigt.",
+        "data": {
+          "email": "E-Mail",
+          "password": "Passwort",
+          "portal_url": "Portal-URL"
+        },
+        "data_description": {
+          "email": "Benutzername im TRONITY-Driver-Portal.",
+          "portal_url": "Adresse deines Fahrer-Portals, z. B. https://lim.tronity.io."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Erweitert",
+            "data": {
+              "api_url": "API-URL"
+            },
+            "data_description": {
+              "api_url": "Nur nötig, wenn die API nicht dem Portal folgt (Standard: https://api-<Portal-Host>)."
+            }
+          }
+        }
+      },
+      "reauth_confirm": {
+        "title": "Erneut anmelden",
+        "description": "Das Portal hat die gespeicherte Anmeldung für {email} abgelehnt. Gib das aktuelle Passwort ein.",
+        "data": {
+          "password": "Passwort"
+        }
+      },
+      "reconfigure": {
+        "title": "Kontoeinstellungen ändern",
+        "description": "Konto {email}",
+        "data": {
+          "password": "Passwort",
+          "portal_url": "Portal-URL"
+        },
+        "sections": {
+          "advanced": {
+            "name": "Erweitert",
+            "data": {
+              "api_url": "API-URL"
+            }
+          }
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "E-Mail oder Passwort falsch.",
+      "mfa_required": "Das Konto nutzt Zwei-Faktor-Anmeldung; das wird noch nicht unterstützt.",
+      "cannot_connect": "Das Portal ist nicht erreichbar.",
+      "login_flow_changed": "Die Anmeldeseite des Portals hat sich geändert. Bitte nach einem Update der Integration schauen.",
+      "invalid_url": "Ungültige URL.",
+      "unknown": "Unerwarteter Fehler."
+    },
+    "abort": {
+      "already_configured": "Dieses TRONITY-Konto ist bereits eingerichtet.",
+      "reauth_successful": "Erneut angemeldet.",
+      "reconfigure_successful": "Einstellungen aktualisiert.",
+      "wrong_account": "Das ist ein anderes TRONITY-Konto."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Optionen",
+        "description": "Ladepunkte (Energiequellen) und Fahrzeugzuordnungen werden über die Schaltflächen auf der Integrationsseite hinzugefügt.",
+        "sections": {
+          "polling": {
+            "name": "Abruf aus dem Portal",
+            "data": {
+              "scan_interval": "Abrufintervall",
+              "trigger_sync": "Hersteller-Sync anstoßen",
+              "sync_interval": "Sync-Intervall"
+            },
+            "data_description": {
+              "scan_interval": "Wie oft Ladungen und Statistiken von TRONITY gelesen werden.",
+              "trigger_sync": "TRONITY bitten, neue Daten beim Hersteller abzurufen (wie beim Öffnen des Portals).",
+              "sync_interval": "Mindestabstand zwischen zwei Sync-Anfragen je Fahrzeug."
+            }
+          },
+          "reconciliation": {
+            "name": "Abgleich",
+            "data": {
+              "deviation_percent": "Auffällig ab Abweichung",
+              "deviation_kwh": "… und mindestens",
+              "tolerance": "Zeittoleranz",
+              "tronity_wait": "Wartezeit auf TRONITY"
+            },
+            "data_description": {
+              "deviation_percent": "Eine Heimladung gilt als auffällig, wenn TRONITY und die gemessene Energie mehr als diesen Prozentsatz…",
+              "deviation_kwh": "…und mehr als diese Energiemenge abweichen.",
+              "tolerance": "Gemessene Energie so lange vor/nach einer TRONITY-Ladung gehört noch zu ihr.",
+              "tronity_wait": "Gemessene Heimladung ohne TRONITY-Heimladung gilt nach dieser Zeit als nicht erstattet."
+            }
+          },
+          "detection": {
+            "name": "Erkennung der Ladevorgänge",
+            "data": {
+              "min_power": "Mindestleistung",
+              "max_gap": "Maximale Pause",
+              "min_session_kwh": "Mindestenergie",
+              "backfill_days": "Historie importieren"
+            },
+            "data_description": {
+              "min_power": "Unterhalb dieser Leistung gilt der Ladepunkt als untätig (Standby, andere Verbraucher).",
+              "max_gap": "Pausen bis zu dieser Länge teilen einen Ladevorgang nicht.",
+              "min_session_kwh": "Kleinere Ladevorgänge werden ignoriert.",
+              "backfill_days": "Beim Anlegen eines Ladepunkts wird seine Historie so weit zurück aus dem Recorder gelesen."
+            }
+          }
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "charge_point": {
+      "entry_type": "Ladepunkt",
+      "initiate_flow": {
+        "user": "Ladepunkt hinzufügen",
+        "reconfigure": "Ladepunkt bearbeiten"
+      },
+      "step": {
+        "user": {
+          "title": "Ladepunkt zu Hause",
+          "description": "Wähle den Energiezähler, der die Heimladungen misst (z. B. Shelly, Wallbox oder Zwischenzähler). Wird der Zähler später getauscht, einfach einen neuen Ladepunkt anlegen.",
+          "data": {
+            "name": "Name",
+            "energy_entity": "Energiezähler",
+            "power_entity": "Leistung",
+            "zone": "Zone",
+            "price_entity": "Strompreis-Entität",
+            "price_fixed": "Fester Strompreis"
+          },
+          "data_description": {
+            "energy_entity": "Kumulativer Energiesensor (kWh, steigend).",
+            "power_entity": "Optional: liefert genauen Beginn und Ende eines Ladevorgangs.",
+            "zone": "Wo der Ladepunkt ist; damit wird geprüft, welches Fahrzeug dort war.",
+            "price_entity": "Optional: Preis je kWh für die tatsächlichen Kosten (z. B. dynamischer Tarif).",
+            "price_fixed": "Optional: fester Preis je kWh statt einer Entität."
+          }
+        },
+        "reconfigure": {
+          "title": "Ladepunkt bearbeiten",
+          "data": {
+            "name": "Name",
+            "energy_entity": "Energiezähler",
+            "power_entity": "Leistung",
+            "zone": "Zone",
+            "price_entity": "Strompreis-Entität",
+            "price_fixed": "Fester Strompreis"
+          }
+        }
+      },
+      "error": {
+        "invalid_energy_unit": "Die Entität liefert keine Energie in Wh, kWh oder MWh.",
+        "price_conflict": "Entweder Strompreis-Entität oder festen Preis wählen.",
+        "already_configured": "Dieser Zähler wird bereits von einem anderen Ladepunkt verwendet."
+      }
+    },
+    "vehicle": {
+      "entry_type": "Fahrzeugzuordnung",
+      "initiate_flow": {
+        "user": "Fahrzeug zuordnen",
+        "reconfigure": "Fahrzeugzuordnung bearbeiten"
+      },
+      "step": {
+        "user": {
+          "title": "TRONITY-Fahrzeug zuordnen",
+          "description": "Wähle das TRONITY-Fahrzeug und, falls vorhanden, das passende Fahrzeug-Gerät in Home Assistant (wird über die VIN automatisch vorgeschlagen).",
+          "data": {
+            "vehicle_id": "TRONITY-Fahrzeug",
+            "device_id": "Fahrzeug in Home Assistant"
+          }
+        },
+        "signals": {
+          "title": "Signale von {vehicle}",
+          "description": "Diese Entitäten zeigen, welches Fahrzeug an einem Ladepunkt geladen hat. Alle Signale sind optional; bei nur einem Fahrzeug je Ladepunkt ist keines nötig.",
+          "data": {
+            "soc_entity": "Ladezustand",
+            "location_entity": "Ort",
+            "charging_entity": "Ladestatus",
+            "charge_points": "Ladepunkte"
+          },
+          "data_description": {
+            "soc_entity": "Batteriestand in %.",
+            "location_entity": "Device-Tracker oder Person des Fahrzeugs.",
+            "charging_entity": "Binärsensor oder Sensor, der das Laden anzeigt (an / charging).",
+            "charge_points": "Wo dieses Fahrzeug laden darf. Keine Auswahl bedeutet alle."
+          }
+        },
+        "reconfigure": {
+          "title": "{vehicle} bearbeiten",
+          "data": {
+            "device_id": "Fahrzeug in Home Assistant",
+            "soc_entity": "Ladezustand",
+            "location_entity": "Ort",
+            "charging_entity": "Ladestatus",
+            "charge_points": "Ladepunkte"
+          }
+        }
+      },
+      "abort": {
+        "entry_not_loaded": "Das TRONITY-Konto ist nicht geladen.",
+        "no_vehicles": "Alle TRONITY-Fahrzeuge sind bereits zugeordnet."
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_charge_energy": {
+        "name": "Letzte Ladung Energie"
+      },
+      "last_charge_cost": {
+        "name": "Letzte Ladung Kosten"
+      },
+      "last_charge_end": {
+        "name": "Letzte Ladung Ende"
+      },
+      "last_charge_category": {
+        "name": "Letzte Ladung Kategorie",
+        "state": {
+          "home": "Zuhause",
+          "company": "Firma",
+          "public": "Öffentlich",
+          "private": "Privat",
+          "supercharger": "Supercharger",
+          "unassigned": "Ohne Tarif"
+        }
+      },
+      "last_charge_location": {
+        "name": "Letzte Ladung Ort"
+      },
+      "last_home_charge_energy": {
+        "name": "Letzte Heimladung Energie"
+      },
+      "last_home_charge_cost": {
+        "name": "Letzte Heimladung Erstattung"
+      },
+      "last_home_charge_end": {
+        "name": "Letzte Heimladung Ende"
+      },
+      "charges_month": {
+        "name": "Ladungen im Monat"
+      },
+      "home_charges_month": {
+        "name": "Heimladungen im Monat"
+      },
+      "energy_month": {
+        "name": "Energie im Monat"
+      },
+      "home_energy_month": {
+        "name": "Heimenergie im Monat"
+      },
+      "refund_month": {
+        "name": "Erstattung im Monat"
+      },
+      "refund_previous_month": {
+        "name": "Erstattung Vormonat"
+      },
+      "home_energy_previous_month": {
+        "name": "Heimenergie Vormonat"
+      },
+      "refund_year": {
+        "name": "Erstattung im Jahr"
+      },
+      "home_energy_year": {
+        "name": "Heimenergie im Jahr"
+      },
+      "energy_year": {
+        "name": "Energie im Jahr"
+      },
+      "avg_home_charge_energy_month": {
+        "name": "Durchschnittliche Heimladung"
+      },
+      "loss_factor_month": {
+        "name": "Abgerechnete Ladeverluste"
+      },
+      "charging_duration_month": {
+        "name": "Ladedauer im Monat"
+      },
+      "home_tariff": {
+        "name": "Heimladetarif"
+      },
+      "odometer": {
+        "name": "Kilometerstand"
+      },
+      "battery_capacity": {
+        "name": "Batteriekapazität"
+      },
+      "last_sync": {
+        "name": "Letzte Hersteller-Synchronisierung"
+      },
+      "home_charging_state": {
+        "name": "Heimladevorgang",
+        "state": {
+          "charging": "Lädt",
+          "waiting": "Wartet auf TRONITY",
+          "ok": "Abgeglichen",
+          "deviation": "Abweichung",
+          "not_reimbursed": "Nicht erstattet",
+          "tronity_only": "Nicht gemessen",
+          "no_data": "Keine Daten"
+        }
+      },
+      "last_deviation_percent": {
+        "name": "Letzte Abweichung"
+      },
+      "last_deviation_energy": {
+        "name": "Letzte Abweichung Energie"
+      },
+      "last_deviation_cost": {
+        "name": "Letzte Abweichung Betrag"
+      },
+      "deviation_month_percent": {
+        "name": "Abweichung im Monat"
+      },
+      "deviation_month_energy": {
+        "name": "Abweichung Energie im Monat"
+      },
+      "deviation_month_cost": {
+        "name": "Abweichung Betrag im Monat"
+      },
+      "measured_home_energy_month": {
+        "name": "Gemessene Heimenergie im Monat"
+      },
+      "measured_sessions_month": {
+        "name": "Gemessene Heimladungen im Monat"
+      },
+      "not_reimbursed_month_count": {
+        "name": "Nicht erstattete Ladungen im Monat"
+      },
+      "not_reimbursed_month_energy": {
+        "name": "Nicht erstattete Energie im Monat"
+      },
+      "not_reimbursed_month_cost": {
+        "name": "Nicht erstatteter Betrag im Monat"
+      },
+      "actual_cost_month": {
+        "name": "Tatsächliche Kosten im Monat"
+      },
+      "refund_balance_month": {
+        "name": "Erstattung minus Kosten im Monat"
+      },
+      "session_energy": {
+        "name": "Energie laufender Ladevorgang"
+      },
+      "session_vehicle": {
+        "name": "Ladendes Fahrzeug"
+      },
+      "last_session_energy": {
+        "name": "Letzter Ladevorgang Energie"
+      },
+      "last_session_end": {
+        "name": "Letzter Ladevorgang Ende"
+      },
+      "last_session_vehicle": {
+        "name": "Letzter Ladevorgang Fahrzeug"
+      },
+      "sessions_month": {
+        "name": "Ladevorgänge im Monat"
+      },
+      "unassigned_energy_month": {
+        "name": "Nicht zugeordnete Energie im Monat"
+      }
+    },
+    "binary_sensor": {
+      "sync_stale": {
+        "name": "Herstellerdaten veraltet"
+      },
+      "home_charging": {
+        "name": "Lädt zu Hause"
+      },
+      "reconciliation_problem": {
+        "name": "Abgleich auffällig"
+      },
+      "charging": {
+        "name": "Lädt"
+      }
+    },
+    "calendar": {
+      "charges": {
+        "name": "Ladungen"
+      }
+    },
+    "event": {
+      "charge": {
+        "name": "Lade-Ereignisse",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "new_charge": "Neue Ladung",
+              "new_home_charge": "Neue Heimladung",
+              "deviation": "Abweichung",
+              "not_reimbursed": "Nicht erstattet",
+              "tronity_only": "Nicht gemessen"
+            }
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "Das Portal hat die Anmeldung abgelehnt."
+    },
+    "mfa_required": {
+      "message": "Das Konto verlangt Zwei-Faktor-Anmeldung."
+    },
+    "login_flow_changed": {
+      "message": "Die Anmeldung des Portals hat sich geändert."
+    },
+    "cannot_connect": {
+      "message": "Portal nicht erreichbar: {error}"
+    }
+  },
+  "issues": {
+    "mfa_required": {
+      "title": "TRONITY: Zwei-Faktor-Anmeldung",
+      "description": "Das Konto {title} verlangt Zwei-Faktor-Anmeldung, die die Integration noch nicht unterstützt. Im Portal deaktivieren oder auf ein Update warten."
+    },
+    "login_flow_changed": {
+      "title": "TRONITY: Anmeldeseite geändert",
+      "description": "Die Anmeldeseite des Portals für {title} hat sich geändert und kann nicht mehr automatisch genutzt werden. Bitte die Integration aktualisieren."
+    },
+    "meter_unavailable": {
+      "title": "TRONITY: Zähler von {charge_point} nicht verfügbar",
+      "description": "Der Energiezähler {entity} des Ladepunkts {charge_point} existiert nicht oder liefert keine Energie. Der Abgleich dieses Ladepunkts pausiert. Entität korrigieren oder Ladepunkt bearbeiten."
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Aktualisieren",
+      "description": "Liest das Portal und führt den Abgleich sofort aus.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konto",
+          "description": "TRONITY-Konto (optional bei nur einem Konto)."
+        }
+      }
+    },
+    "get_charges": {
+      "name": "Ladungen abrufen",
+      "description": "Liefert alle Ladungen eines Zeitraums mit Fahrzeug, FIN, Ort, Energie, Tarif und Kosten.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konto",
+          "description": "TRONITY-Konto (optional bei nur einem Konto)."
+        },
+        "start": {
+          "name": "Von",
+          "description": "Beginn des Zeitraums."
+        },
+        "end": {
+          "name": "Bis",
+          "description": "Ende des Zeitraums."
+        },
+        "vin": {
+          "name": "FIN",
+          "description": "Nur dieses Fahrzeug."
+        },
+        "category": {
+          "name": "Kategorie",
+          "description": "Nur Ladungen dieser Kategorie."
+        }
+      }
+    },
+    "get_reconciliation": {
+      "name": "Abgleich abrufen",
+      "description": "Liefert den Abgleich der Heimladungen mit der gemessenen Energie.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Konto",
+          "description": "TRONITY-Konto (optional bei nur einem Konto)."
+        },
+        "start": {
+          "name": "Von",
+          "description": "Beginn des Zeitraums."
+        },
+        "end": {
+          "name": "Bis",
+          "description": "Ende des Zeitraums."
+        },
+        "vin": {
+          "name": "FIN",
+          "description": "Nur dieses Fahrzeug."
+        }
+      }
+    }
+  },
+  "selector": {
+    "category": {
+      "options": {
+        "home": "Zuhause",
+        "company": "Firma",
+        "public": "Öffentlich",
+        "private": "Privat",
+        "supercharger": "Supercharger",
+        "unassigned": "Ohne Tarif"
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "domain": "tronity_driver",
+  "name": "TRONITY Driver",
+  "categories": [
+    "energy.ev_charging"
+  ],
+  "codeowners": [
+    "@benkrebs"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "recorder"
+  ],
+  "documentation": "https://github.com/benkrebs/ha-tronity-driver",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/benkrebs/ha-tronity-driver/issues",
+  "loggers": [
+    "tronity_driver"
+  ],
+  "requirements": [
+    "tronity-driver==0.1.0"
+  ],
+  "single_config_entry": false,
+  "version": "0.1.0"
+}

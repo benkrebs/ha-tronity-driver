@@ -1,0 +1,51 @@
+refresh:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: tronity_driver
+
+get_charges:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: tronity_driver
+    start:
+      selector:
+        datetime:
+    end:
+      selector:
+        datetime:
+    vin:
+      example: WBA00000000000001
+      selector:
+        text:
+    category:
+      selector:
+        select:
+          translation_key: category
+          options:
+            - home
+            - company
+            - public
+            - private
+            - supercharger
+            - unassigned
+
+get_reconciliation:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: tronity_driver
+    start:
+      selector:
+        datetime:
+    end:
+      selector:
+        datetime:
+    vin:
+      example: WBA00000000000001
+      selector:
+        text:

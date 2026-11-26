@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tronity-driver"
+version = "0.1.0"
+description = "Async client and CLI for the TRONITY Driver portal (charging sessions, reimbursements) incl. reconciliation helpers"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+authors = [{ name = "Benjamin Krebs", email = "mail@benkrebs.de" }]
+keywords = ["tronity", "ev", "charging", "home-assistant"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Framework :: AsyncIO",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Typing :: Typed",
+]
+dependencies = ["aiohttp>=3.9"]
+
+[project.urls]
+Homepage = "https://github.com/benkrebs/ha-tronity-driver"
+Issues = "https://github.com/benkrebs/ha-tronity-driver/issues"
+
+[project.scripts]
+tronity-driver = "tronity_driver.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tronity_driver"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-p no:homeassistant -m 'not live'"
+markers = ["live: talks to the real TRONITY portal (needs ../.secrets)"]

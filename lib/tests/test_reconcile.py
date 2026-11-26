@@ -1,0 +1,287 @@
+"""Reconciliation of TRONITY home charges against measured sessions."""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from tronity_driver import Card, Charge
+from tronity_driver.reconcile import (
+    CandidateSignals,
+    ChargeInput,
+    ChargeStatus,
+    Coverage,
+    HomeChargingState,
+    LoggedSession,
+    ReconcileSettings,
+    UnreimbursedStatus,
+    VehicleConfig,
+    attribute_session,
+    month_key,
+    reconcile,
+)
+from tronity_driver.sessions import MeterSession
+
+TZ = ZoneInfo("Europe/Berlin")
+T0 = datetime(2026, 11, 24, 17, 0, tzinfo=UTC)  # 18:00 local
+NOW = datetime(2026, 11, 28, 12, 0, tzinfo=UTC)
+COVER = {"cp1": Coverage(datetime(2026, 10, 1, tzinfo=UTC), NOW)}
+
+
+def session(
+    start: datetime,
+    hours: float,
+    kwh: float,
+    *,
+    cp: str = "cp1",
+    price: float | None = None,
+    signals: dict[str, CandidateSignals] | None = None,
+) -> LoggedSession:
+    end = start + timedelta(hours=hours)
+    steps = max(1, int(hours * 4))
+    profile = tuple((start + (end - start) * i / steps, kwh * i / steps) for i in range(steps + 1))
+    return LoggedSession(
+        charge_point_id=cp,
+        session=MeterSession(start=start, end=end, kwh=kwh, profile=profile),
+        price=price,
+        signals=signals or {},
+    )
+
+
+def home(cid: str, start: datetime, hours: float, kwh: float, vehicle: str = "A") -> ChargeInput:
+    return ChargeInput(
+        id=cid,
+        vehicle_id=vehicle,
+        start=start,
+        end=start + timedelta(hours=hours),
+        kwh=kwh,
+        is_home=True,
+        cost=round(kwh * 0.34, 5),
+        price=0.34,
+    )
+
+
+def other(cid: str, start: datetime, hours: float, kwh: float, vehicle: str = "A") -> ChargeInput:
+    return ChargeInput(
+        id=cid,
+        vehicle_id=vehicle,
+        start=start,
+        end=start + timedelta(hours=hours),
+        kwh=kwh,
+        is_home=False,
+    )
+
+
+VEHICLE_A = VehicleConfig("A", refund_price=0.34)
+
+
+def run(charges, sessions, vehicles=(VEHICLE_A,), coverage=COVER, **settings):
+    return reconcile(
+        vehicles=list(vehicles),
+        charges=list(charges),
+        sessions=list(sessions),
+        coverage=coverage,
+        now=NOW,
+        tz=TZ,
+        settings=ReconcileSettings(**settings),
+    )
+
+
+def test_deviation_and_ok():
+    charge = home("c1", T0, 12, 23.49)
+    result = run([charge], [session(T0 + timedelta(minutes=5), 11.8, 21.0)])
+    match = result.charges[0]
+    assert match.status is ChargeStatus.DEVIATION
+    assert match.ha_kwh == pytest.approx(21.0)
+    assert match.delta_kwh == pytest.approx(2.49)
+    assert match.delta_percent == pytest.approx(2.49 / 21 * 100)
+    assert match.delta_cost == pytest.approx(2.49 * 0.34)
+    assert result.unreimbursed == []
+
+    result = run([charge], [session(T0 + timedelta(minutes=5), 11.8, 22.0)])
+    assert result.charges[0].status is ChargeStatus.OK
+    # a stricter threshold flags it
+    result = run([charge], [session(T0 + timedelta(minutes=5), 11.8, 22.0)], deviation_percent=5)
+    assert result.charges[0].status is ChargeStatus.DEVIATION
+    # an absolute minimum keeps small charges quiet
+    small = home("c2", T0, 1, 1.2)
+    result = run([small], [session(T0, 1, 1.0)], deviation_kwh=0.5)
+    assert result.charges[0].status is ChargeStatus.OK
+
+
+def test_split_tronity_charges_share_one_session():
+    first = home("c1", T0, 0.6, 1.339)
+    second = home("c2", T0 + timedelta(hours=0.6), 13.5, 11.409)
+    result = run([first, second], [session(T0, 14.1, 12.5)])
+    measured = {m.charge_id: m.ha_kwh for m in result.charges}
+    assert measured["c1"] + measured["c2"] == pytest.approx(12.5)
+    assert measured["c1"] == pytest.approx(12.5 * 0.6 / 14.1, rel=0.05)
+    assert result.unreimbursed == []
+    assert result.sessions[0].matched_kwh == pytest.approx(12.5)
+
+
+def test_unreimbursed_waiting_and_geofence():
+    old = session(T0, 3, 6.0)
+    recent = session(NOW - timedelta(hours=2), 1, 2.0)
+    result = run([], [old, recent])
+    statuses = {u.session_id: u.status for u in result.unreimbursed}
+    assert statuses[old.id] is UnreimbursedStatus.NOT_REIMBURSED
+    assert statuses[recent.id] is UnreimbursedStatus.WAITING
+    not_reimbursed = next(u for u in result.unreimbursed if u.session_id == old.id)
+    assert not_reimbursed.cost == pytest.approx(6.0 * 0.34)
+    assert not_reimbursed.hint is None
+
+    result = run([other("pub", T0, 3, 6.1)], [old])
+    assert result.unreimbursed[0].hint == "geofence"
+    assert result.unreimbursed[0].tronity_charge_id == "pub"
+
+    month = result.vehicle_month("A", "2026-11")
+    assert month.not_reimbursed_count == 1
+    assert month.not_reimbursed_kwh == pytest.approx(6.0)
+
+
+def test_partial_unreimbursed_energy():
+    charge = home("c1", T0, 2, 4.0)
+    long_session = session(T0, 5, 10.0)  # 3 more hours than TRONITY knows
+    result = run([charge], [long_session])
+    assert result.unreimbursed[0].kwh == pytest.approx(10.0 - result.charges[0].ha_kwh)
+
+
+def test_overlapping_charges_do_not_double_count():
+    first = home("c1", T0, 4, 8.0)
+    second = home("c2", T0 + timedelta(hours=3), 4, 8.0)  # overlaps the first by one hour
+    result = run([first, second], [session(T0, 7, 14.0)])
+    total = sum(m.ha_kwh for m in result.charges)
+    assert total == pytest.approx(14.0)
+    assert result.charges[0].window_end == result.charges[1].window_start
+
+
+def test_partial_coverage_is_no_data():
+    vehicles = (VehicleConfig("A", refund_price=0.34),)
+    coverage = {"cp1": COVER["cp1"], "cp2": Coverage(T0 + timedelta(days=1), NOW)}
+    result = run([home("c1", T0, 3, 6.5)], [session(T0, 3, 6.0)], vehicles=vehicles, coverage=coverage)
+    assert result.charges[0].status is ChargeStatus.NO_DATA
+
+
+def test_tronity_only_and_no_data():
+    charge = home("c1", T0, 10, 20.0)
+    assert run([charge], []).charges[0].status is ChargeStatus.TRONITY_ONLY
+    no_cover = {"cp1": Coverage(T0 + timedelta(days=1), NOW)}
+    assert run([charge], [], coverage=no_cover).charges[0].status is ChargeStatus.NO_DATA
+    assert run([charge], [], coverage={}).charges[0].status is ChargeStatus.NO_DATA
+    tiny = home("c2", T0, 1, 0.1)
+    assert run([tiny], []).charges[0].status is ChargeStatus.OK
+
+
+def test_two_vehicles_one_charge_point():
+    vehicles = (VehicleConfig("A", refund_price=0.34), VehicleConfig("B", refund_price=0.30))
+    signals = {
+        "A": CandidateSignals(zone=1.0, charging=1.0, soc_delta=60),
+        "B": CandidateSignals(zone=0.0),
+    }
+    result = run([], [session(T0, 3, 6.0, signals=signals)], vehicles=vehicles)
+    assert result.sessions[0].vehicle_id == "A"
+    assert result.sessions[0].reason == "only_candidate"
+
+    both_home = {"A": CandidateSignals(zone=1.0), "B": CandidateSignals(zone=1.0, charging=1.0)}
+    result = run([], [session(T0, 3, 6.0, signals=both_home)], vehicles=vehicles)
+    assert result.sessions[0].vehicle_id == "B"
+    assert result.sessions[0].reason == "signals"
+
+    result = run([], [session(T0, 3, 6.0)], vehicles=vehicles)
+    assert result.sessions[0].vehicle_id is None
+    assert result.sessions[0].reason == "ambiguous"
+    assert result.charge_point_month("cp1", "2026-11").unassigned_kwh == pytest.approx(6.0)
+
+    # a TRONITY home charge of B at that time decides
+    result = run([home("b1", T0, 3, 6.5, vehicle="B")], [session(T0, 3, 6.0)], vehicles=vehicles)
+    assert result.sessions[0].vehicle_id == "B"
+    assert result.charges[0].ha_kwh == pytest.approx(6.0)
+
+
+def test_charge_point_restriction():
+    vehicles = (VehicleConfig("A", charge_point_ids=("cp2",)), VehicleConfig("B"))
+    result = run([], [session(T0, 3, 6.0)], vehicles=vehicles)
+    assert result.sessions[0].vehicle_id == "B"
+
+
+def test_attribute_session_exclusions():
+    logged = session(
+        T0,
+        2,
+        4.0,
+        signals={
+            "A": CandidateSignals(soc_delta=-5),
+            "B": CandidateSignals(charging=0.0, soc_delta=0),
+            "C": CandidateSignals(charging=0.0, soc_delta=0),
+        },
+    )
+    assert attribute_session(logged, ["A", "B"]) == (None, "no_candidate")
+    assert attribute_session(logged, ["A", "B", "C"], {"C": 0.8}) == ("C", "only_candidate")
+
+
+def test_aggregates_with_price():
+    charges = [home("c1", T0, 10, 22.0), home("c2", T0 + timedelta(days=1), 10, 11.0)]
+    sessions = [
+        session(T0, 10, 20.0, price=0.30),
+        session(T0 + timedelta(days=1), 10, 10.0, price=0.30),
+    ]
+    result = run(charges, sessions)
+    month = result.vehicle_month("A", "2026-11")
+    assert month.home_charges == 2
+    assert month.matched_charges == 2
+    assert month.tronity_home_kwh == pytest.approx(33.0)
+    assert month.matched_ha_kwh == pytest.approx(30.0)
+    assert month.deviation_kwh == pytest.approx(3.0)
+    assert month.deviation_percent == pytest.approx(10.0)
+    assert month.deviation_cost == pytest.approx(3.0 * 0.34)
+    assert month.refund == pytest.approx(33.0 * 0.34)
+    assert month.actual_cost == pytest.approx(9.0)
+    assert month.balance == pytest.approx(33.0 * 0.34 - 9.0)
+    assert month.measured_sessions == 2
+    assert month.status_counts == {"ok": 2}
+    assert result.charges[0].actual_cost == pytest.approx(6.0)
+    cp_month = result.charge_point_month("cp1", "2026-11")
+    assert (cp_month.sessions, cp_month.kwh, cp_month.actual_cost) == (2, 30.0, pytest.approx(9.0))
+    assert result.vehicle_month("A", "2020-01").home_charges == 0
+    json.dumps(result.as_dict())
+
+
+def test_home_charging_state_and_lookups():
+    charge = home("c1", T0, 10, 23.0)
+    later = session(T0 + timedelta(days=2), 2, 4.0)
+    result = run([charge], [session(T0, 10, 22.5), later])
+    state, item = result.home_charging_state("A")
+    assert state is HomeChargingState.NOT_REIMBURSED
+    assert item is not None and item.start == later.start
+    assert result.last_match("A").charge_id == "c1"
+    assert result.last_match("A", matched_only=True).charge_id == "c1"
+    assert result.last_session("cp1").session_id == later.id
+    assert result.home_charging_state("X") == (None, None)
+    assert result.last_match("X") is None
+    assert result.last_session("nope") is None
+
+
+def test_unconfigured_vehicle_ignored():
+    result = run([home("x1", T0, 2, 4.0, vehicle="X")], [])
+    assert result.charges == []
+
+
+def test_charge_input_from_charge(load_json):
+    cards = {c.id: c for c in map(Card.from_api, load_json("cards.json"))}
+    charges = [Charge.from_api(r) for r in load_json("charges.json")["data"]]
+    inputs = [ChargeInput.from_charge(c, cards) for c in charges]
+    homes = [i for i in inputs if i.is_home]
+    assert len(homes) == 5
+    assert all(i.price == pytest.approx(0.34) for i in homes)
+    assert all(i.price is None for i in inputs if not i.is_home)
+
+
+def test_logged_session_roundtrip():
+    logged = session(T0, 2, 4.0, price=0.3, signals={"A": CandidateSignals(zone=1, soc_delta=12)})
+    assert LoggedSession.from_dict(json.loads(json.dumps(logged.as_dict()))) == logged
+    assert logged.id == f"cp1:{T0.isoformat()}"
+    assert month_key(datetime(2026, 11, 30, 23, 30, tzinfo=UTC), TZ) == "2026-12"
