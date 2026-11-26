@@ -367,6 +367,16 @@ def _overlap(a_start: datetime, a_end: datetime, b_start: datetime, b_end: datet
     return max(0.0, (min(a_end, b_end) - max(a_start, b_start)).total_seconds())
 
 
+def _merge(intervals: list[tuple[datetime, datetime]]) -> list[tuple[datetime, datetime]]:
+    merged: list[tuple[datetime, datetime]] = []
+    for start, end in sorted(intervals):
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    return merged
+
+
 def _windows(charges: Sequence[ChargeInput], tolerance: timedelta) -> dict[str, tuple[datetime, datetime]]:
     """Matching window per home charge, split halfway towards neighbouring charges."""
     ordered = sorted(charges, key=lambda c: c.start)
@@ -388,40 +398,50 @@ def _windows(charges: Sequence[ChargeInput], tolerance: timedelta) -> dict[str, 
     return windows
 
 
+MIN_TRONITY_OVERLAP = 0.5
+"""Share of a session a TRONITY charge of the vehicle must cover to count as evidence."""
+
+
 def attribute_session(
     session: LoggedSession,
     candidates: Iterable[str],
     tronity_overlap: Mapping[str, float] | None = None,
 ) -> tuple[str | None, str]:
-    """Pick the vehicle that most likely charged during ``session``.
+    """Pick the vehicle that charged during ``session``.
 
-    Returns ``(vehicle_id, reason)``; ``vehicle_id`` is ``None`` if no candidate fits or the signals are
-    ambiguous.
+    TRONITY records every charge of its vehicles (from the manufacturer's data), so a measured session
+    only belongs to a vehicle with *positive evidence*: a TRONITY charge of that vehicle covering most of
+    the session, a "charging" status or a rising state of charge. Being parked at home is not enough –
+    another car (not in TRONITY) may use the same charge point.
+
+    Returns ``(vehicle_id, reason)``; ``vehicle_id`` is ``None`` for sessions of other vehicles or when
+    the evidence is ambiguous.
     """
     tronity_overlap = tronity_overlap or {}
     scored: list[tuple[float, str]] = []
     for vehicle_id in candidates:
         signals = session.signals.get(vehicle_id, CandidateSignals())
+        overlap = tronity_overlap.get(vehicle_id, 0.0)
         if signals.zone is not None and signals.zone <= 0.0:
             continue  # known to be elsewhere
         if signals.soc_delta is not None and signals.soc_delta <= -1.0:
             continue  # was discharging
-        if (
-            signals.charging is not None
-            and signals.charging <= 0.0
-            and (signals.soc_delta is None or signals.soc_delta < 1.0)
-            and tronity_overlap.get(vehicle_id, 0.0) <= 0.0
-        ):
+        charging = signals.charging is not None and signals.charging > 0.0
+        soc_rising = signals.soc_delta is not None and signals.soc_delta >= 1.0
+        in_tronity = overlap >= MIN_TRONITY_OVERLAP
+        if signals.charging is not None and signals.charging <= 0.0 and not (soc_rising or in_tronity):
             continue  # reported "not charging" and nothing else says otherwise
-        score = 3.0 * tronity_overlap.get(vehicle_id, 0.0)
+        if not (charging or soc_rising or in_tronity):
+            continue  # no evidence: probably another vehicle
+        score = 3.0 * overlap
         score += 2.0 * (signals.charging or 0.0)
-        score += 2.0 if signals.soc_delta is not None and signals.soc_delta >= 1.0 else 0.0
+        score += 2.0 if soc_rising else 0.0
         score += 1.0 * (signals.zone or 0.0)
         scored.append((score, vehicle_id))
     if not scored:
-        return None, "no_candidate"
+        return None, "no_evidence"
     if len(scored) == 1:
-        return scored[0][1], "only_candidate"
+        return scored[0][1], "evidence"
     scored.sort(reverse=True)
     if scored[0][0] - scored[1][0] >= 0.5:
         return scored[0][1], "signals"
@@ -448,11 +468,13 @@ def reconcile(
         if charge.vehicle_id in configs:
             charges_by_vehicle[charge.vehicle_id].append(charge)
     windows: dict[str, tuple[datetime, datetime]] = {}
-    home_windows_by_vehicle: dict[str, list[tuple[datetime, datetime]]] = defaultdict(list)
+    # every TRONITY charge of a vehicle (home or not) is evidence that the vehicle was charging
+    charge_windows_by_vehicle: dict[str, list[tuple[datetime, datetime]]] = defaultdict(list)
     for vehicle_id, vehicle_charges in charges_by_vehicle.items():
-        vehicle_windows = _windows(vehicle_charges, settings.tolerance)
-        windows.update(vehicle_windows)
-        home_windows_by_vehicle[vehicle_id] = list(vehicle_windows.values())
+        windows.update(_windows(vehicle_charges, settings.tolerance))
+        charge_windows_by_vehicle[vehicle_id] = _merge(
+            [(c.start - settings.tolerance, c.end + settings.tolerance) for c in vehicle_charges]
+        )
 
     # 1. attribute sessions
     assigned: dict[str, list[LoggedSession]] = defaultdict(list)
@@ -465,7 +487,7 @@ def reconcile(
                 1.0,
                 sum(
                     _overlap(logged.start, logged.end, low, high)
-                    for low, high in home_windows_by_vehicle.get(vid, [])
+                    for low, high in charge_windows_by_vehicle.get(vid, [])
                 )
                 / duration,
             )

@@ -13,7 +13,14 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .const import CONF_DEVIATION_PERCENT, DOMAIN
-from .data import TronityConfigEntry, month_key, month_start, options, vehicle_mappings
+from .data import (
+    TronityConfigEntry,
+    allowed_charge_points,
+    month_key,
+    month_start,
+    options,
+    vehicle_mappings,
+)
 from .history import archive
 
 WS_DASHBOARD = f"{DOMAIN}/dashboard"
@@ -96,10 +103,30 @@ def build_dashboard(
                 bucket["home_battery_kwh"] += charge.kwh
                 bucket["home_billed_with_battery"] += charge.energy_kwh
 
+    # measured losses: energy from the meter vs. energy that reached the battery (OEM data)
+    measured_losses: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    for charge in vehicle_charges:
+        match = recon_charges.get(charge.id)
+        if match and match.get("status") in ("ok", "deviation") and charge.kwh and match.get("ha_kwh"):
+            bucket = measured_losses[month_key(charge.start)]
+            bucket["battery_kwh"] += charge.kwh
+            bucket["measured_kwh"] += float(match["ha_kwh"])
+
+    # energy of other vehicles (sessions without evidence) at the charge points this vehicle uses
+    result = runtime.reconciliation.data
+    mapping = vehicle_mappings(entry).get(vehicle.id)
+    own_cps = {*allowed_charge_points(entry, mapping), *runtime.reconciliation.archived} if mapping else set()
+
+    def other_kwh(key: str) -> float | None:
+        if result is None or not own_cps:
+            return None
+        return sum(result.charge_point_month(cp, key).unassigned_kwh for cp in own_cps)
+
     def month_row(key: str) -> dict[str, Any]:
         t = tronity.get(key, {})
         r = recon_months.get(key, {})
         battery = t.get("home_battery_kwh", 0.0)
+        loss = measured_losses.get(key, {})
         return {
             "month": key,
             "charges": int(t.get("charges", 0)),
@@ -111,6 +138,12 @@ def build_dashboard(
             "loss_percent": _r((t.get("home_billed_with_battery", 0.0) / battery - 1) * 100, 1)
             if battery
             else None,
+            "home_battery_kwh": _r(battery),
+            "home_billed_with_battery_kwh": _r(t.get("home_billed_with_battery", 0.0)),
+            "measured_loss_percent": _r((loss["measured_kwh"] / loss["battery_kwh"] - 1) * 100, 1)
+            if loss.get("battery_kwh")
+            else None,
+            "other_vehicles_kwh": _r(other_kwh(key)),
             "measured_kwh": _r(r.get("measured_kwh")),
             "measured_sessions": r.get("measured_sessions"),
             "matched_tronity_kwh": _r(r.get("matched_tronity_kwh")),
@@ -200,10 +233,9 @@ def build_dashboard(
                 "since": tracker.session.start.isoformat(),
                 "kwh": _r(tracker.session.kwh),
             }
-    result = runtime.reconciliation.data
     state = result.home_charging_state(vehicle.id)[0] if result else None
     card = data.home_card(vehicle.id)
-    mapped = vehicle.id in vehicle_mappings(entry)
+    mapped = mapping is not None
 
     return {
         "vehicle": {

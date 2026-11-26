@@ -57,6 +57,10 @@ async def test_dashboard(
     assert month["deviation_kwh"] == pytest.approx(6.418, abs=0.01)
     assert month["not_reimbursed_kwh"] == pytest.approx(6.0, abs=0.01)
     assert month["actual_cost"] == pytest.approx(17.55, abs=0.01)
+    assert month["other_vehicles_kwh"] == pytest.approx(4.0)  # the i3, not counted for the X3
+    # meter 52.5 kWh vs. 47.08 kWh in the battery (TRONITY/OEM) for the matched charges
+    assert month["measured_loss_percent"] == pytest.approx(11.5, abs=0.1)
+    assert month["loss_percent"] > 20  # TRONITY's model surcharge
     assert len(data["months"]) == 13
     assert data["months"][-1]["month"] == "2026-11"
     assert data["previous_month"]["refund"] == pytest.approx(4.33, abs=0.01)
@@ -137,7 +141,7 @@ async def test_replacing_charge_point_keeps_history(
     runtime = config_entry.runtime_data
     log = runtime.store.charge_point_log("cp1")
     assert log["archived_at"]
-    assert len(log["sessions"]) == 4
+    assert len(log["sessions"]) == 5
     result = runtime.reconciliation.data
     statuses = sorted(m.status.value for m in result.charges if m.start.month == 11)
     assert statuses == ["deviation", "ok", "ok"]

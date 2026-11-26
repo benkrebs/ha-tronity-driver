@@ -173,7 +173,8 @@ def config_entry(hass: HomeAssistant, subentries: list[ConfigSubentryData]) -> M
 
 # measured sessions: (start, hours, kWh) – UTC
 SESSIONS = [
-    ("2026-11-19T18:00:00+00:00", 3.0, 6.0),  # no TRONITY charge → not reimbursed
+    ("2026-11-19T18:00:00+00:00", 3.0, 6.0),  # X3 charging per HA, no TRONITY charge → not reimbursed
+    ("2026-11-20T16:00:00+00:00", 2.0, 4.0),  # another car (i3) at the same charge point
     ("2026-11-21T13:30:00+00:00", 9.75, 19.5),  # TRONITY 21.229 → +8.9 % ok
     ("2026-11-23T17:20:00+00:00", 6.5, 13.0),  # TRONITY 14.2 → +9.2 % ok
     ("2026-11-24T18:20:00+00:00", 10.0, 20.0),  # TRONITY 23.489 → +17.4 % deviation
@@ -206,6 +207,9 @@ def meter():
         return initial + inside, "state"
 
     async def fake_signals(hass: Any, **kwargs: Any) -> CandidateSignals:
+        # the X3 reports "charging" only for its own session TRONITY missed
+        if kwargs["start"].day == 19:
+            return CandidateSignals(zone=1.0, charging=1.0)
         return CandidateSignals(zone=1.0)
 
     with (

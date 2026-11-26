@@ -10,7 +10,7 @@
  *   charges: 15          # rows in the charges list
  *   default_tab: overview | history | charges
  */
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 
 const TEXT = {
   de: {
@@ -18,7 +18,9 @@ const TEXT = {
     refund: "Erstattung", thisMonth: "diesen Monat", lastMonth: "Vormonat",
     homeEnergy: "Heimladung (TRONITY)", measured: "Gemessen", deviation: "Abweichung",
     notReimbursed: "Nicht erstattet", actualCost: "Tatsächliche Kosten", balance: "Saldo",
-    homeCharges: "Heimladungen", chargesCount: "Ladungen", losses: "Ladeverluste (abgerechnet)",
+    homeCharges: "Heimladungen", chargesCount: "Ladungen", losses: "Ladeverluste",
+    lossesMeasured: "Ladeverluste (gemessen)", lossesModel: "Ladeverluste (TRONITY-Modell)", model: "TRONITY-Modell",
+    battery: "Batterie", billed: "abgerechnet", otherVehicles: "andere Fahrzeuge",
     tariff: "Heimtarif", lifetime: "Gesamt seit", energy: "Energie", money: "Erstattung",
     tronity: "TRONITY", measuredShort: "Gemessen", cost: "Kosten", none: "Keine Daten",
     chargingAt: "Lädt an", since: "seit", notMapped: "Abgleich nicht eingerichtet – Fahrzeug unter der Integration zuordnen.",
@@ -40,7 +42,9 @@ const TEXT = {
     refund: "Refund", thisMonth: "this month", lastMonth: "last month",
     homeEnergy: "Home charging (TRONITY)", measured: "Measured", deviation: "Deviation",
     notReimbursed: "Not reimbursed", actualCost: "Actual cost", balance: "Balance",
-    homeCharges: "home charges", chargesCount: "charges", losses: "Billed losses",
+    homeCharges: "home charges", chargesCount: "charges", losses: "Charging losses",
+    lossesMeasured: "Charging losses (measured)", lossesModel: "Charging losses (TRONITY model)", model: "TRONITY model",
+    battery: "battery", billed: "billed", otherVehicles: "other vehicles",
     tariff: "Home rate", lifetime: "Total since", energy: "Energy", money: "Refund",
     tronity: "TRONITY", measuredShort: "Measured", cost: "Cost", none: "No data",
     chargingAt: "Charging at", since: "since", notMapped: "Reconciliation not set up – map the vehicle in the integration.",
@@ -232,7 +236,9 @@ class TronityDriverCard extends HTMLElement {
     ];
     if (reconciled) {
       kpis.push(
-        this._kpi(t.measured, `${this._num(m.measured_kwh)} kWh`, `${m.measured_sessions ?? 0} ${t.homeCharges}`, "var(--tdc-teal)", "mdi:meter-electric"),
+        this._kpi(t.measured, `${this._num(m.measured_kwh)} kWh`,
+          `${m.measured_sessions ?? 0} ${t.homeCharges}${m.other_vehicles_kwh ? ` · ${t.otherVehicles}: ${this._num(m.other_vehicles_kwh)} kWh` : ""}`,
+          "var(--tdc-teal)", "mdi:meter-electric"),
         this._kpi(t.deviation, this._signed(m.deviation_percent, (x) => `${this._num(x)} %`),
           `${this._signed(m.deviation_kwh, (x) => `${this._num(x, 2)} kWh`)} · ${this._signed(m.deviation_cost, (x) => this._money(x))}`,
           this._deviationColor(m.deviation_percent), "mdi:delta"),
@@ -242,12 +248,9 @@ class TronityDriverCard extends HTMLElement {
       if (m.actual_cost !== null && m.actual_cost !== undefined) {
         kpis.push(this._kpi(t.balance, this._signed(m.balance, (x) => this._money(x)), `${t.actualCost}: ${this._money(m.actual_cost)}`,
           (m.balance || 0) >= 0 ? "var(--tdc-green)" : "var(--tdc-red)", "mdi:scale-balance"));
-      } else {
-        kpis.push(this._kpi(t.losses, m.loss_percent === null ? "–" : `${this._num(m.loss_percent)} %`, t.thisMonth, "var(--tdc-muted)", "mdi:transmission-tower-export"));
       }
-    } else {
-      kpis.push(this._kpi(t.losses, m.loss_percent === null ? "–" : `${this._num(m.loss_percent)} %`, t.thisMonth, "var(--tdc-muted)", "mdi:transmission-tower-export"));
     }
+    kpis.push(this._lossKpi(m));
     const compare = reconciled && (m.matched_tronity_kwh || m.matched_measured_kwh) ? this._compareBar(m) : "";
     const hint = reconciled ? "" : `<div class="hint"><ha-icon icon="mdi:information-outline"></ha-icon>${t.notMapped}</div>`;
     return `
@@ -261,6 +264,19 @@ class TronityDriverCard extends HTMLElement {
         <span><b>${this._num(tot.home_kwh, 0)} kWh</b> ${t.homeEnergy.split(" (")[0]}</span>
         ${reconciled ? `<span style="color:${this._deviationColor(tot.deviation_percent)}"><b>${this._signed(tot.deviation_percent, (x) => `${this._num(x)} %`)}</b> ${t.deviation}</span>` : ""}
       </div>`;
+  }
+
+  _lossKpi(m) {
+    // TRONITY reports the energy that reached the battery (manufacturer data) and bills more (TCU
+    // model incl. losses). With a meter the real losses (meter vs. battery) are shown.
+    const t = this._t, icon = "mdi:transmission-tower-export";
+    if (m.measured_loss_percent !== null && m.measured_loss_percent !== undefined) {
+      return this._kpi(t.lossesMeasured, `${this._num(m.measured_loss_percent)} %`,
+        `${t.model}: ${m.loss_percent === null ? "–" : `${this._num(m.loss_percent)} %`}`, "var(--tdc-muted)", icon);
+    }
+    return this._kpi(t.lossesModel, m.loss_percent === null ? "–" : `${this._num(m.loss_percent)} %`,
+      m.home_battery_kwh ? `${t.battery} ${this._num(m.home_battery_kwh)} → ${t.billed} ${this._num(m.home_billed_with_battery_kwh)} kWh` : t.thisMonth,
+      "var(--tdc-muted)", icon);
   }
 
   _compareBar(m) {

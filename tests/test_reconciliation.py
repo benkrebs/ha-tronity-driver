@@ -63,11 +63,11 @@ async def test_reconciliation(
     assert value("home_charging", "binary_sensor") == "off"
 
     cp = "cp_cp1"
-    assert state("sensor", f"{cp}_sessions_month").state == "4"
-    assert float(state("sensor", f"{cp}_energy_month").state) == pytest.approx(58.5, abs=0.01)
+    assert state("sensor", f"{cp}_sessions_month").state == "5"
+    assert float(state("sensor", f"{cp}_energy_month").state) == pytest.approx(62.5, abs=0.01)
     assert float(state("sensor", f"{cp}_last_session_energy").state) == pytest.approx(20.0, abs=0.01)
     assert state("sensor", f"{cp}_last_session_vehicle").state == "X3"
-    assert state("sensor", f"{cp}_unassigned_energy_month").state == "0.0"
+    assert float(state("sensor", f"{cp}_unassigned_energy_month").state) == pytest.approx(4.0)  # the i3
     assert state("binary_sensor", f"{cp}_charging").state == "off"
 
     fired = sorted(e.data["type"] for e in events)
@@ -83,7 +83,7 @@ async def test_reconciliation(
     # the session log survives a reload without re-reading the recorder
     runtime = config_entry.runtime_data
     log = runtime.store.charge_point_log("cp1")
-    assert len(log["sessions"]) == 4
+    assert len(log["sessions"]) == 5
     assert not ir.async_get(hass).async_get_issue(DOMAIN, "meter_unavailable_cp1")
 
     # calendar contains the unreimbursed session

@@ -123,9 +123,12 @@ def test_split_tronity_charges_share_one_session():
     assert result.sessions[0].matched_kwh == pytest.approx(12.5)
 
 
+CHARGING = {"A": CandidateSignals(zone=1.0, charging=1.0)}
+
+
 def test_unreimbursed_waiting_and_geofence():
-    old = session(T0, 3, 6.0)
-    recent = session(NOW - timedelta(hours=2), 1, 2.0)
+    old = session(T0, 3, 6.0, signals=CHARGING)
+    recent = session(NOW - timedelta(hours=2), 1, 2.0, signals=CHARGING)
     result = run([], [old, recent])
     statuses = {u.session_id: u.status for u in result.unreimbursed}
     assert statuses[old.id] is UnreimbursedStatus.NOT_REIMBURSED
@@ -134,7 +137,8 @@ def test_unreimbursed_waiting_and_geofence():
     assert not_reimbursed.cost == pytest.approx(6.0 * 0.34)
     assert not_reimbursed.hint is None
 
-    result = run([other("pub", T0, 3, 6.1)], [old])
+    # TRONITY saw the charge but without home rate – evidence even without HA signals
+    result = run([other("pub", T0, 3, 6.1)], [session(T0, 3, 6.0)])
     assert result.unreimbursed[0].hint == "geofence"
     assert result.unreimbursed[0].tronity_charge_id == "pub"
 
@@ -145,9 +149,9 @@ def test_unreimbursed_waiting_and_geofence():
 
 def test_partial_unreimbursed_energy():
     charge = home("c1", T0, 2, 4.0)
-    long_session = session(T0, 5, 10.0)  # 3 more hours than TRONITY knows
+    long_session = session(T0, 3.5, 7.0)  # 1.5 more hours than TRONITY knows
     result = run([charge], [long_session])
-    assert result.unreimbursed[0].kwh == pytest.approx(10.0 - result.charges[0].ha_kwh)
+    assert result.unreimbursed[0].kwh == pytest.approx(7.0 - result.charges[0].ha_kwh)
 
 
 def test_overlapping_charges_do_not_double_count():
@@ -202,16 +206,24 @@ def test_two_vehicles_one_charge_point():
     }
     result = run([], [session(T0, 3, 6.0, signals=signals)], vehicles=vehicles)
     assert result.sessions[0].vehicle_id == "A"
-    assert result.sessions[0].reason == "only_candidate"
+    assert result.sessions[0].reason == "evidence"
 
+    # being at home is no evidence; charging is
     both_home = {"A": CandidateSignals(zone=1.0), "B": CandidateSignals(zone=1.0, charging=1.0)}
     result = run([], [session(T0, 3, 6.0, signals=both_home)], vehicles=vehicles)
     assert result.sessions[0].vehicle_id == "B"
-    assert result.sessions[0].reason == "signals"
+    assert result.sessions[0].reason == "evidence"
+
+    both_charging = {
+        "A": CandidateSignals(zone=1.0, charging=1.0, soc_delta=40),
+        "B": CandidateSignals(zone=1.0, charging=1.0),
+    }
+    result = run([], [session(T0, 3, 6.0, signals=both_charging)], vehicles=vehicles)
+    assert (result.sessions[0].vehicle_id, result.sessions[0].reason) == ("A", "signals")
 
     result = run([], [session(T0, 3, 6.0)], vehicles=vehicles)
     assert result.sessions[0].vehicle_id is None
-    assert result.sessions[0].reason == "ambiguous"
+    assert result.sessions[0].reason == "no_evidence"
     assert result.charge_point_month("cp1", "2026-11").unassigned_kwh == pytest.approx(6.0)
 
     # a TRONITY home charge of B at that time decides
@@ -220,9 +232,23 @@ def test_two_vehicles_one_charge_point():
     assert result.charges[0].ha_kwh == pytest.approx(6.0)
 
 
+def test_other_vehicle_at_same_charge_point_is_ignored():
+    """An i3 (not in TRONITY) charging at the X3's charge point must not count for the X3."""
+    x3_charge = home("c1", T0, 10, 23.5)
+    x3 = session(T0 + timedelta(minutes=10), 9, 20.0)
+    i3 = session(T0 + timedelta(days=1), 4, 8.0, signals={"A": CandidateSignals(zone=1.0)})
+    result = run([x3_charge], [x3, i3])
+    assert [s.vehicle_id for s in result.sessions] == ["A", None]
+    assert result.unreimbursed == []
+    month = result.vehicle_month("A", "2026-11")
+    assert (month.measured_sessions, month.measured_kwh) == (1, 20.0)
+    assert result.charge_point_month("cp1", "2026-11").unassigned_kwh == pytest.approx(8.0)
+
+
 def test_charge_point_restriction():
     vehicles = (VehicleConfig("A", charge_point_ids=("cp2",)), VehicleConfig("B"))
-    result = run([], [session(T0, 3, 6.0)], vehicles=vehicles)
+    charging = {"A": CandidateSignals(charging=1.0), "B": CandidateSignals(charging=1.0)}
+    result = run([], [session(T0, 3, 6.0, signals=charging)], vehicles=vehicles)
     assert result.sessions[0].vehicle_id == "B"
 
 
@@ -237,8 +263,10 @@ def test_attribute_session_exclusions():
             "C": CandidateSignals(charging=0.0, soc_delta=0),
         },
     )
-    assert attribute_session(logged, ["A", "B"]) == (None, "no_candidate")
-    assert attribute_session(logged, ["A", "B", "C"], {"C": 0.8}) == ("C", "only_candidate")
+    assert attribute_session(logged, ["A", "B"]) == (None, "no_evidence")
+    assert attribute_session(logged, ["A", "B", "C"], {"C": 0.8}) == ("C", "evidence")
+    # a short overlap with a TRONITY charge is not enough
+    assert attribute_session(logged, ["C"], {"C": 0.3}) == (None, "no_evidence")
 
 
 def test_aggregates_with_price():
@@ -270,7 +298,7 @@ def test_aggregates_with_price():
 
 def test_home_charging_state_and_lookups():
     charge = home("c1", T0, 10, 23.0)
-    later = session(T0 + timedelta(days=2), 2, 4.0)
+    later = session(T0 + timedelta(days=2), 2, 4.0, signals=CHARGING)
     result = run([charge], [session(T0, 10, 22.5), later])
     state, item = result.home_charging_state("A")
     assert state is HomeChargingState.NOT_REIMBURSED

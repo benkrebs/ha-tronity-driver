@@ -279,7 +279,7 @@
         "name": "Average home charge"
       },
       "loss_factor_month": {
-        "name": "Billed charging losses"
+        "name": "Charging losses (TRONITY model)"
       },
       "charging_duration_month": {
         "name": "Charging time this month"

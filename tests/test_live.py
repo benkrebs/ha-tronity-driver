@@ -36,7 +36,9 @@ async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
         await hass.async_block_till_done(wait_background_tasks=True)
 
 
-@pytest.mark.parametrize("subentries", [[charge_point_subentry(), vehicle_subentry()]])
+@pytest.mark.parametrize(
+    "subentries", [[charge_point_subentry(), vehicle_subentry(charging_entity="binary_sensor.x3_charging")]]
+)
 async def test_meter_only_session(
     recorder_mock: Recorder,
     hass: HomeAssistant,
@@ -47,6 +49,7 @@ async def test_meter_only_session(
     kwh = {"unit_of_measurement": "kWh"}
     hass.states.async_set(ENERGY_ENTITY, "100.0", kwh)
     hass.states.async_set("device_tracker.x3", "home")
+    hass.states.async_set("binary_sensor.x3_charging", "on")
     await _setup(hass, config_entry)
     assert _state(hass, "binary_sensor", "cp_cp1_charging") == "off"
 
@@ -76,7 +79,12 @@ async def test_meter_only_session(
 
 @pytest.mark.parametrize(
     "subentries",
-    [[charge_point_subentry(power_entity=POWER_ENTITY), vehicle_subentry()]],
+    [
+        [
+            charge_point_subentry(power_entity=POWER_ENTITY),
+            vehicle_subentry(charging_entity="binary_sensor.x3_charging"),
+        ]
+    ],
 )
 async def test_power_session(
     recorder_mock: Recorder,
@@ -90,6 +98,7 @@ async def test_power_session(
     hass.states.async_set(ENERGY_ENTITY, "50.0", kwh)
     hass.states.async_set(POWER_ENTITY, "0", watt)
     hass.states.async_set("device_tracker.x3", "not_home")
+    hass.states.async_set("binary_sensor.x3_charging", "on")
     await _setup(hass, config_entry)
 
     hass.states.async_set(POWER_ENTITY, "2.3", {"unit_of_measurement": "kW"})

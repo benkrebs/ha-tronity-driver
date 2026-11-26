@@ -279,7 +279,7 @@
         "name": "Durchschnittliche Heimladung"
       },
       "loss_factor_month": {
-        "name": "Abgerechnete Ladeverluste"
+        "name": "Ladeverluste (TRONITY-Modell)"
       },
       "charging_duration_month": {
         "name": "Ladedauer im Monat"

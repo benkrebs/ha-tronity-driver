@@ -34,7 +34,9 @@ into Home Assistant and **reconciles the reimbursed home charges against the ene
    charge point.
 3. **Vehicle mapping** (button *Map vehicle*) – pick the TRONITY vehicle; the matching Home Assistant vehicle
    device is suggested via the VIN and its state-of-charge, location and charging entities are pre-filled.
-   With one vehicle per charge point no signal is needed.
+   A measured session only counts for the vehicle with evidence: a TRONITY charge of that vehicle at the same
+   time, its charging status or a rising state of charge. Other cars using the same charge point are shown as
+   *unassigned / other vehicles*. Configure charging status or SoC to detect home charging TRONITY missed.
 4. **Options** – polling interval, manufacturer sync, deviation thresholds, time tolerance, waiting time for
    TRONITY, session detection (minimum power, pause, minimum energy) and history import.
 

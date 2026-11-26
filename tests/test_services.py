@@ -96,7 +96,7 @@ async def test_get_reconciliation_and_diagnostics(
     assert statuses == ["deviation", "ok", "ok"]
     assert response["not_reimbursed"][0]["kwh"] == pytest.approx(6.0)
     assert response["not_reimbursed"][0]["vin"] == VIN
-    assert len(response["sessions"]) == 4
+    assert len(response["sessions"]) == 5
     assert list(response["months"][VIN]) == ["2026-11"]
 
     diagnostics = await get_diagnostics_for_config_entry(hass, hass_client, config_entry)
@@ -104,5 +104,5 @@ async def test_get_reconciliation_and_diagnostics(
     assert "driver@example.com" not in text
     assert '"pw"' not in text
     assert "Musterstraße" not in text
-    assert diagnostics["reconciliation"]["sessions"] == 4
+    assert diagnostics["reconciliation"]["sessions"] == 5
     assert diagnostics["portal"]["charges_count"] == 19
