@@ -206,7 +206,8 @@
       },
       "abort": {
         "entry_not_loaded": "Das TRONITY-Konto ist nicht geladen.",
-        "no_vehicles": "Alle TRONITY-Fahrzeuge sind bereits zugeordnet."
+        "no_vehicles": "Alle TRONITY-Fahrzeuge sind bereits zugeordnet.",
+        "unknown": "Unerwarteter Fehler, Details im Protokoll."
       }
     }
   },

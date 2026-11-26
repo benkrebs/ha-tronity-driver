@@ -184,6 +184,21 @@ Mittel/Min/Max).
 bei Zuordnung zusätzlich `_measured_home_energy` (aus Session-Profil), `_deviation_energy`, `_deviation_cost`
 (Summen zur Endstunde) und `_deviation_percent` (Mittelwert zur Endstunde) → Verlauf der Abweichung je Ladung.
 
+### 5.5 Dashboard-Karte
+
+`custom:tronity-driver-card` wird von der Integration selbst ausgeliefert und registriert (kein separater
+Download). Daten über WebSocket `tronity_driver/dashboard` (Fahrzeug, Live-Status, Monatswerte, Summen, letzte
+Ladungen, nicht erstattete Sessions) und `tronity_driver/vehicles` (Editor). Reiter Übersicht / Verlauf /
+Ladungen; Farben der Abweichung richten sich nach der konfigurierten Schwelle.
+
+### 5.6 Datenerhalt
+
+* Fahrzeuge, die nicht mehr im Portal sind (Fahrzeugwechsel), bleiben mit allen Ladungen erhalten (Gerät und
+  Entitäten zeigen die letzten Werte; Gerät kann manuell entfernt werden, Daten bleiben).
+* Ladungen werden nur ersetzt/entfernt, solange ihr Fahrzeug im Portal ist.
+* Gelöschte Ladepunkte werden archiviert: Sessions zählen weiter für ihre Zeit (`Coverage.active_until`).
+* Archiv im Store: Abgleich je Ladung, nicht erstattete Sessions, Monatswerte je VIN – wird nie gelöscht.
+
 ## 6. Nicht-funktionale Anforderungen
 
 * Last: ≈ 5–8 Requests je Abruf, Login nur bei Bedarf.

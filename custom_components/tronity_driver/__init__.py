@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime
+from pathlib import Path
 
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD, Platform
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
@@ -24,6 +27,7 @@ from .const import (
     RECON_ENTITY_KEYS,
 )
 from .coordinator import TronityCoordinator
+from .dashboard import async_setup_websocket
 from .data import (
     TronityConfigEntry,
     TronityRuntimeData,
@@ -41,12 +45,28 @@ PLATFORMS = [Platform.BINARY_SENSOR, Platform.CALENDAR, Platform.EVENT, Platform
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 SESSION_END_DELAY = 60
+CARD_FILE = "tronity-driver-card.js"
+CARD_URL = f"/{DOMAIN}/{CARD_FILE}"
+CARD_VERSION = "0.2.0"
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the actions."""
+    """Register actions, websocket API and the dashboard card."""
     async_setup_services(hass)
+    async_setup_websocket(hass)
+    await _async_register_card(hass)
     return True
+
+
+async def _async_register_card(hass: HomeAssistant) -> None:
+    """Serve the dashboard card and load it in every dashboard."""
+    if hass.http is None:
+        return
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(CARD_URL, str(Path(__file__).parent / "frontend" / CARD_FILE), True)]
+    )
+    if "frontend" in hass.config.components:
+        add_extra_js_url(hass, f"{CARD_URL}?v={CARD_VERSION}")
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: TronityConfigEntry) -> bool:
@@ -151,7 +171,8 @@ async def async_remove_config_entry_device(
 ) -> bool:
     """Allow removing devices of vehicles/charge points that no longer exist."""
     data = entry.runtime_data.coordinator.data
-    vins = {v.vin for v in data.vehicles.values()} if data else set()
+    # vehicles that left the portal may be removed by the user (their data stays in the store)
+    vins = {v.vin for v in data.vehicles.values() if v.id not in data.retired} if data else set()
     for domain, identifier in device.identifiers:
         if domain != DOMAIN:
             continue

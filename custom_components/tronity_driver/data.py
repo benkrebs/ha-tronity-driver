@@ -70,6 +70,8 @@ class TronityData:
     month_stats: dict[str, dict[str, MonthStats]] = field(default_factory=dict)
     year_stats: dict[str, dict[int, YearStats]] = field(default_factory=dict)
     fetched_at: datetime = field(default_factory=dt_util.utcnow)
+    retired: set[str] = field(default_factory=set)
+    """Vehicles no longer in the portal (kept with their charges)."""
 
     def charges_of(self, vehicle_id: str) -> list[Charge]:
         """Charges of a vehicle, oldest first."""

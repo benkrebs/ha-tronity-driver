@@ -1,6 +1,9 @@
 {
   "domain": "tronity_driver",
   "name": "TRONITY Driver",
+  "after_dependencies": [
+    "frontend"
+  ],
   "categories": [
     "energy.ev_charging"
   ],
@@ -9,7 +12,9 @@
   ],
   "config_flow": true,
   "dependencies": [
-    "recorder"
+    "http",
+    "recorder",
+    "websocket_api"
   ],
   "documentation": "https://github.com/benkrebs/ha-tronity-driver",
   "integration_type": "hub",
@@ -17,5 +22,5 @@
   "issue_tracker": "https://github.com/benkrebs/ha-tronity-driver/issues",
   "requirements": [],
   "single_config_entry": false,
-  "version": "0.1.1"
+  "version": "0.2.0"
 }

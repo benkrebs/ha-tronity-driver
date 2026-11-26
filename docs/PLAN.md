@@ -8,6 +8,7 @@
 | 3 | Integration Basis: Config-Flow, Reauth/Reconfigure, Optionen (Schieberegler), Coordinator, Store, Fahrzeug-Entitäten, Kalender, Events, Diagnostics, Übersetzungen, Brand | Flows/Setup-Tests grün | umgesetzt |
 | 4 | Subentries Ladepunkt/Fahrzeug, Live-Tracker, Recorder-Adapter, Abgleich-Coordinator, Abgleich-Entitäten, Statistiken, Aktionen | Tests mit simulierter Historie grün | umgesetzt |
 | 5 | README, Release-Workflow, Review | CI/Release-Pipeline vorhanden | umgesetzt |
+| 5b | v0.2.0: Dashboard-Karte, WebSocket-API, Datenerhalt (Fahrzeugwechsel, Ladepunkt-Tausch, Archiv), robuster Fahrzeug-Flow | Tests + Vorschau | umgesetzt |
 | 6 | Inbetriebnahme: GitHub-Repo, PyPI Trusted Publisher, Release `v0.1.0`, Installation über Marketplace, Ladepunkt (Shelly) + Fahrzeug konfigurieren, 1–2 Wochen Beobachtung, Schwellen justieren | echte Heimladungen abgeglichen | offen (Nutzer) |
 | 7 | Ausbaustufen: MFA/TOTP, Aufteilung paralleler Ladungen an einem Zähler, Wallbox-spezifische Sessiondaten (RFID/Fahrzeug-ID) als zusätzliches Zuordnungssignal | – | Backlog |
 

@@ -206,7 +206,8 @@
       },
       "abort": {
         "entry_not_loaded": "The TRONITY account is not loaded.",
-        "no_vehicles": "All TRONITY vehicles are already mapped."
+        "no_vehicles": "All TRONITY vehicles are already mapped.",
+        "unknown": "Unexpected error, see the log for details."
       }
     }
   },

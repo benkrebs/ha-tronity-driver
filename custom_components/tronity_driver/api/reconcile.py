@@ -136,10 +136,16 @@ class Coverage:
 
     start: datetime
     end: datetime
+    active_until: datetime | None = None
+    """When the charge point was removed (e.g. replaced by a wallbox); ``None`` while in use."""
 
     def covers(self, start: datetime, end: datetime) -> bool:
         """Whether ``[start, end]`` lies inside the covered range."""
         return self.start <= start and end <= self.end
+
+    def relevant(self, start: datetime, end: datetime) -> bool:
+        """Whether the charge point existed during ``[start, end]``."""
+        return self.start < end and (self.active_until is None or self.active_until > start)
 
 
 @dataclass(frozen=True, slots=True)
@@ -515,7 +521,8 @@ def reconcile(
                     cost_known = False
                 else:
                     cost += energy * logged.price
-            covered = bool(allowed_cps) and all(coverage[cp].covers(low, high) for cp in allowed_cps)
+            relevant = [coverage[cp] for cp in allowed_cps if coverage[cp].relevant(low, high)]
+            covered = bool(relevant) and all(c.covers(low, high) for c in relevant)
             if not covered:
                 continue  # NO_DATA: a charge point the vehicle may have used lacks complete data
             match.ha_kwh = measured

@@ -161,9 +161,27 @@ def test_overlapping_charges_do_not_double_count():
 
 def test_partial_coverage_is_no_data():
     vehicles = (VehicleConfig("A", refund_price=0.34),)
-    coverage = {"cp1": COVER["cp1"], "cp2": Coverage(T0 + timedelta(days=1), NOW)}
+    # cp2 exists, but its log only reaches into the middle of the charge
+    coverage = {
+        "cp1": COVER["cp1"],
+        "cp2": Coverage(datetime(2026, 10, 1, tzinfo=UTC), T0 + timedelta(hours=1)),
+    }
     result = run([home("c1", T0, 3, 6.5)], [session(T0, 3, 6.0)], vehicles=vehicles, coverage=coverage)
     assert result.charges[0].status is ChargeStatus.NO_DATA
+
+
+def test_replaced_charge_point_keeps_history():
+    """A Shelly replaced by a wallbox: old charges stay matched, new ones use the wallbox."""
+    switch = T0 + timedelta(days=1)
+    coverage = {
+        "shelly": Coverage(datetime(2026, 10, 1, tzinfo=UTC), switch, active_until=switch),
+        "wallbox": Coverage(switch, NOW),
+    }
+    charges = [home("old", T0, 3, 6.5), home("new", T0 + timedelta(days=2), 3, 6.5)]
+    sessions = [session(T0, 3, 6.0, cp="shelly"), session(T0 + timedelta(days=2), 3, 6.2, cp="wallbox")]
+    result = run(charges, sessions, coverage=coverage)
+    status = {m.charge_id: (m.status, round(m.ha_kwh or 0, 1)) for m in result.charges}
+    assert status == {"old": (ChargeStatus.OK, 6.0), "new": (ChargeStatus.OK, 6.2)}
 
 
 def test_tronity_only_and_no_data():

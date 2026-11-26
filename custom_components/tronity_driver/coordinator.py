@@ -19,6 +19,7 @@ from .api import (
     TronityConnectionError,
     TronityLoginFlowError,
     TronityMfaRequiredError,
+    Vehicle,
     YearStats,
 )
 from .const import (
@@ -107,11 +108,16 @@ class TronityCoordinator(DataUpdateCoordinator[TronityData]):
             driver = await self.client.get_driver()
         except TronityApiError:
             driver = None
-        vehicles = {v.id: v for v in await self.client.get_vehicles()}
+        active = {v.id: v for v in await self.client.get_vehicles()}
+        # vehicles that left the portal (e.g. vehicle change) stay with all their data
+        known: dict[str, dict[str, object]] = store.data.setdefault("vehicles", {})
+        known.update({vid: dict(v.raw) for vid, v in active.items()})
+        retired = {vid: Vehicle.from_api(raw) for vid, raw in known.items() if vid not in active}
+        vehicles = {**retired, **active}
 
         if opts[CONF_TRIGGER_SYNC]:
             interval = timedelta(minutes=float(opts[CONF_SYNC_INTERVAL]))
-            for vehicle in vehicles.values():
+            for vehicle in active.values():
                 if vehicle.offline or vehicle.paused or vehicle.archived:
                     continue
                 last = _parse(store.data["last_sync"].get(vehicle.id))
@@ -131,18 +137,18 @@ class TronityCoordinator(DataUpdateCoordinator[TronityData]):
         since = None if full else now - CHARGES_LOOKBACK
         fetched = await self.client.get_charges(start=since)
         previous_ids = set(cache)
+        since_ms = since.timestamp() * 1000 if since else None
+        # Charges of vehicles still in the portal are replaced by the portal's view (merged/deleted
+        # charges disappear); charges of vehicles that left the portal are kept forever.
+        new_cache = {
+            cid: raw
+            for cid, raw in cache.items()
+            if raw.get("vehicleId") not in active
+            or (since_ms is not None and float(raw.get("startTime") or 0) < since_ms)  # type: ignore[arg-type]
+        }
+        new_cache.update({c.id: dict(c.raw) for c in fetched})
         if full:
-            new_cache = {c.id: dict(c.raw) for c in fetched}
             store.data["last_full_fetch"] = now.isoformat()
-        else:
-            assert since is not None
-            since_ms = since.timestamp() * 1000
-            new_cache = {
-                cid: raw
-                for cid, raw in cache.items()
-                if float(raw.get("startTime") or 0) < since_ms  # type: ignore[arg-type]
-            }
-            new_cache.update({c.id: dict(c.raw) for c in fetched})
         store.data["charges"] = new_cache
 
         charges: dict[str, Charge] = {}
@@ -155,7 +161,7 @@ class TronityCoordinator(DataUpdateCoordinator[TronityData]):
         month_stats: dict[str, dict[str, MonthStats]] = {}
         year_stats: dict[str, dict[int, YearStats]] = {}
         timezone = self.hass.config.time_zone
-        for vehicle in vehicles.values():
+        for vehicle in active.values():
             try:
                 months = await self.client.get_stats_month(vehicle.id, month_start(now, -1), now, timezone)
                 years = await self.client.get_stats_year(vehicle.id, timezone)
@@ -174,6 +180,7 @@ class TronityCoordinator(DataUpdateCoordinator[TronityData]):
             month_stats=month_stats,
             year_stats=year_stats,
             fetched_at=now,
+            retired=set(retired),
         )
 
         for cid in sorted(set(new_cache) - previous_ids):

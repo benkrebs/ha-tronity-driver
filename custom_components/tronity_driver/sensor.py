@@ -320,7 +320,11 @@ VEHICLE_SENSORS: tuple[VehicleSensorDescription, ...] = (
         device_class=SensorDeviceClass.TIMESTAMP,
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda v: v.vehicle.last_sync_at,
-        attr_fn=lambda v: {"fleet": v.vehicle.fleet_name, "tcu": v.vehicle.use_tcu},
+        attr_fn=lambda v: {
+            "fleet": v.vehicle.fleet_name,
+            "tcu": v.vehicle.use_tcu,
+            "in_portal": v.vehicle.id not in v.data.retired,
+        },
     ),
 )
 

@@ -59,6 +59,7 @@ from .data import (
     vehicle_mappings,
 )
 from .events import async_emit_event, match_payload
+from .history import update_archive
 from .recorder_data import (
     async_candidate_signals,
     async_meter_readings,
@@ -91,6 +92,7 @@ class ReconciliationCoordinator(DataUpdateCoordinator[ReconcileResult]):
         self.sessions: list[LoggedSession] = []
         self.coverage: dict[str, Coverage] = {}
         self.quality: dict[str, str] = {}
+        self.archived: list[str] = []
         opts = options(entry)
         self.session_settings = SessionSettings(
             min_power_w=float(opts[CONF_MIN_POWER]),
@@ -119,9 +121,10 @@ class ReconciliationCoordinator(DataUpdateCoordinator[ReconcileResult]):
             update_tronity_statistics(self.hass, self.store, tronity)
 
         cps = charge_points(entry)
-        for cp_id in list(self.store.sessions["charge_points"]):
-            if cp_id not in cps:  # charge point was removed
-                del self.store.sessions["charge_points"][cp_id]
+        # a removed charge point (e.g. Shelly replaced by a wallbox) keeps its sessions for good
+        for cp_id, log in self.store.sessions["charge_points"].items():
+            if cp_id not in cps and not log.get("archived_at"):
+                log["archived_at"] = now.isoformat()
                 self.store.save_sessions()
         self.coverage = {}
         for cp_id in cps:
@@ -130,16 +133,20 @@ class ReconciliationCoordinator(DataUpdateCoordinator[ReconcileResult]):
             except Exception:
                 # nothing was advanced; the coverage below still reflects what the log contains
                 LOGGER.exception("Reading the meter of charge point %s failed", cps[cp_id].title)
-            if log := self.store.charge_point_log(cp_id):
-                start, end = _parse(log["log_start"]), _parse(log["processed_until"])
-                if start and end and end > start:
-                    self.coverage[cp_id] = Coverage(start=start, end=end)
-                self.quality[cp_id] = log.get("quality", "state")
+        self.archived = []
+        for cp_id, log in self.store.sessions["charge_points"].items():
+            start, end = _parse(log.get("log_start")), _parse(log.get("processed_until"))
+            archived_at = _parse(log.get("archived_at"))
+            if archived_at:
+                self.archived.append(cp_id)
+            if start and end and end > start:
+                self.coverage[cp_id] = Coverage(start=start, end=end, active_until=archived_at)
+            self.quality[cp_id] = log.get("quality", "state")
 
         self.sessions = [
             LoggedSession.from_dict(raw)
-            for cp_id in cps
-            for raw in (self.store.charge_point_log(cp_id) or {}).get("sessions", [])
+            for log in self.store.sessions["charge_points"].values()
+            for raw in log.get("sessions", [])
         ]
         mappings = vehicle_mappings(entry)
         vehicles = []
@@ -150,7 +157,7 @@ class ReconciliationCoordinator(DataUpdateCoordinator[ReconcileResult]):
                 vehicles.append(
                     VehicleConfig(
                         vehicle_id=vehicle_id,
-                        charge_point_ids=tuple(allowed_charge_points(entry, mapping)),
+                        charge_point_ids=(*allowed_charge_points(entry, mapping), *self.archived),
                         refund_price=card.price_per_kwh(True) if card else None,
                     )
                 )
@@ -169,6 +176,8 @@ class ReconciliationCoordinator(DataUpdateCoordinator[ReconcileResult]):
             settings=self.settings,
         )
         self._emit(result, now, first=self.data is None)
+        if tronity is not None:
+            update_archive(self.store, tronity, result)
         if tronity is not None:
             update_reconciliation_statistics(self.hass, self.store, tronity, result, self.sessions, mappings)
         return result
@@ -221,7 +230,11 @@ class ReconciliationCoordinator(DataUpdateCoordinator[ReconcileResult]):
             vid: m for vid, m in vehicle_mappings(entry).items() if cp_id in allowed_charge_points(entry, m)
         }
         existing = self.store.charge_point_log(cp_id)
+        if existing is not None:
+            existing["title"] = subentry.title
+            existing.pop("archived_at", None)  # charge point was re-added
         log = existing or {
+            "title": subentry.title,
             "log_start": (now - self.backfill).isoformat(),
             "processed_until": (now - self.backfill).isoformat(),
             "sessions": [],

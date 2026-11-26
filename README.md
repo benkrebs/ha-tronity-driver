@@ -38,6 +38,32 @@ into Home Assistant and **reconciles the reimbursed home charges against the ene
 4. **Options** – polling interval, manufacturer sync, deviation thresholds, time tolerance, waiting time for
    TRONITY, session detection (minimum power, pause, minimum energy) and history import.
 
+## Dashboard card
+
+The integration brings its own card – no extra installation. Add *TRONITY Driver* in the card picker or:
+
+```yaml
+type: custom:tronity-driver-card
+vin: WBA00000000000001   # optional (default: first vehicle), or `entity: sensor.x3_…`
+months: 13               # history chart
+charges: 15              # rows in the charge list
+default_tab: overview    # overview | history | charges
+```
+
+- **Overview:** refund this/last month, home energy (TRONITY), measured energy, deviation (% / kWh / money),
+  not reimbursed energy, actual cost and balance, TRONITY vs. measured bars, totals since the first charge.
+- **History:** monthly charts for energy (TRONITY vs. measured), refund vs. actual cost and deviation, plus a
+  month table.
+- **Charges:** recent charges with category, SoC, place, cost and reconciliation badge; measured home charging
+  without refund on top.
+
+## Long-term data
+
+Nothing is thrown away: charges and vehicles stay when a vehicle leaves TRONITY (vehicle change), the sessions
+of a removed charge point (e.g. Shelly replaced by a wallbox) keep counting for the past, and every
+reconciliation result (per charge and per month) is archived – deviations, refunds and unreimbursed energy
+remain available in the card, the actions and the long-term statistics.
+
 ## Entities
 
 | Device | Highlights |

@@ -1,0 +1,268 @@
+"""Data for the dashboard card (websocket API)."""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from typing import Any
+
+import probatio as vol
+from homeassistant.components import websocket_api
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
+
+from .const import CONF_DEVIATION_PERCENT, DOMAIN
+from .data import TronityConfigEntry, month_key, month_start, options, vehicle_mappings
+from .history import archive
+
+WS_DASHBOARD = f"{DOMAIN}/dashboard"
+WS_VEHICLES = f"{DOMAIN}/vehicles"
+
+
+def _loaded_entries(hass: HomeAssistant) -> list[TronityConfigEntry]:
+    return [
+        entry
+        for entry in hass.config_entries.async_entries(DOMAIN)
+        if entry.state is ConfigEntryState.LOADED and entry.runtime_data.coordinator.data
+    ]
+
+
+def _r(value: float | None, digits: int = 3) -> float | None:
+    return None if value is None else round(value, digits)
+
+
+def find_vehicle(
+    hass: HomeAssistant, vin: str | None, entity_id: str | None
+) -> tuple[TronityConfigEntry, str] | None:
+    """Config entry and VIN for a VIN or for any entity of a vehicle device."""
+    if not vin and entity_id:
+        entity = er.async_get(hass).async_get(entity_id)
+        if entity and entity.platform == DOMAIN:
+            vin = entity.unique_id.split("_", 1)[0]
+    for entry in _loaded_entries(hass):
+        data = entry.runtime_data.coordinator.data
+        vehicles = list(data.vehicles.values())
+        if vin is None and vehicles:
+            return entry, vehicles[0].vin
+        if any(v.vin == vin for v in vehicles):
+            assert vin is not None
+            return entry, vin
+    return None
+
+
+def vehicle_list(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """All vehicles of all accounts (for the card editor)."""
+    return [
+        {
+            "vin": vehicle.vin,
+            "name": vehicle.name,
+            "model": vehicle.model,
+            "in_portal": vehicle.id not in entry.runtime_data.coordinator.data.retired,
+            "config_entry_id": entry.entry_id,
+        }
+        for entry in _loaded_entries(hass)
+        for vehicle in entry.runtime_data.coordinator.data.vehicles.values()
+    ]
+
+
+def build_dashboard(
+    entry: TronityConfigEntry, vin: str, months: int = 13, charges: int = 20
+) -> dict[str, Any]:
+    """Everything the card shows for one vehicle."""
+    runtime = entry.runtime_data
+    data = runtime.coordinator.data
+    vehicle = data.vehicle_by_vin(vin)
+    if vehicle is None:
+        raise KeyError(vin)
+    now = dt_util.utcnow()
+    store_archive = archive(runtime.store)
+    recon_months: dict[str, dict[str, Any]] = store_archive["months"].get(vin, {})
+    recon_charges: dict[str, dict[str, Any]] = store_archive["charges"]
+
+    # TRONITY figures per month, from the (never pruned) charge cache
+    tronity: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    vehicle_charges = data.charges_of(vehicle.id)
+    for charge in vehicle_charges:
+        bucket = tronity[month_key(charge.start)]
+        bucket["charges"] += 1
+        bucket["energy_kwh"] += charge.energy_kwh
+        bucket["hours"] += charge.duration.total_seconds() / 3600
+        if charge.is_home(data.cards):
+            bucket["home_charges"] += 1
+            bucket["home_kwh"] += charge.energy_kwh
+            bucket["refund"] += charge.cost or 0.0
+            if charge.kwh:
+                bucket["home_battery_kwh"] += charge.kwh
+                bucket["home_billed_with_battery"] += charge.energy_kwh
+
+    def month_row(key: str) -> dict[str, Any]:
+        t = tronity.get(key, {})
+        r = recon_months.get(key, {})
+        battery = t.get("home_battery_kwh", 0.0)
+        return {
+            "month": key,
+            "charges": int(t.get("charges", 0)),
+            "home_charges": int(t.get("home_charges", 0)),
+            "energy_kwh": _r(t.get("energy_kwh", 0.0)),
+            "home_kwh": _r(t.get("home_kwh", 0.0)),
+            "refund": _r(t.get("refund", 0.0), 2),
+            "hours": _r(t.get("hours", 0.0), 1),
+            "loss_percent": _r((t.get("home_billed_with_battery", 0.0) / battery - 1) * 100, 1)
+            if battery
+            else None,
+            "measured_kwh": _r(r.get("measured_kwh")),
+            "measured_sessions": r.get("measured_sessions"),
+            "matched_tronity_kwh": _r(r.get("matched_tronity_kwh")),
+            "matched_measured_kwh": _r(r.get("matched_ha_kwh")),
+            "deviation_kwh": _r(r.get("deviation_kwh")),
+            "deviation_percent": _r(r.get("deviation_percent"), 2),
+            "deviation_cost": _r(r.get("deviation_cost"), 2),
+            "not_reimbursed_count": r.get("not_reimbursed_count"),
+            "not_reimbursed_kwh": _r(r.get("not_reimbursed_kwh")),
+            "not_reimbursed_cost": _r(r.get("not_reimbursed_cost"), 2),
+            "actual_cost": _r(r.get("actual_cost"), 2),
+            "balance": _r(r.get("balance"), 2),
+            "status_counts": r.get("status_counts") or {},
+        }
+
+    current = month_key(now)
+    first_shown = month_key(month_start(now, -(months - 1)))
+    keys = sorted({*tronity, *recon_months, current})
+    by_key = {k: month_row(k) for k in keys if k >= first_shown}
+    # fill gaps so charts get a continuous axis
+    filled, cursor = [], month_start(now, -(months - 1))
+    for _ in range(months):
+        key = month_key(cursor)
+        filled.append(by_key.get(key) or month_row(key))
+        cursor = month_start(cursor, 1)
+
+    def t_sum(field: str) -> float:
+        return sum(bucket.get(field, 0.0) for bucket in tronity.values())
+
+    def r_sum(field: str) -> float:
+        return sum(row.get(field) or 0.0 for row in recon_months.values())
+
+    matched_measured = r_sum("matched_ha_kwh")
+    totals = {
+        "refund": _r(t_sum("refund"), 2),
+        "home_kwh": _r(t_sum("home_kwh")),
+        "energy_kwh": _r(t_sum("energy_kwh")),
+        "home_charges": int(t_sum("home_charges")),
+        "charges": int(t_sum("charges")),
+        "measured_kwh": _r(r_sum("measured_kwh")),
+        "deviation_kwh": _r(r_sum("deviation_kwh")),
+        "deviation_cost": _r(r_sum("deviation_cost"), 2),
+        "deviation_percent": _r(r_sum("deviation_kwh") / matched_measured * 100, 2)
+        if matched_measured
+        else None,
+        "not_reimbursed_kwh": _r(r_sum("not_reimbursed_kwh")),
+        "not_reimbursed_cost": _r(r_sum("not_reimbursed_cost"), 2),
+        "since": keys[0] if keys else current,
+    }
+
+    recent = []
+    for charge in reversed(vehicle_charges[-charges:]):
+        match = recon_charges.get(charge.id, {})
+        recent.append(
+            {
+                "id": charge.id,
+                "start": charge.start.isoformat(),
+                "end": charge.end.isoformat(),
+                "category": data.category(charge).value,
+                "location": str(charge.address) if charge.address else None,
+                "soc_start": charge.start_level,
+                "soc_end": charge.end_level,
+                "kwh": _r(charge.energy_kwh),
+                "battery_kwh": _r(charge.kwh),
+                "cost": _r(charge.cost, 2),
+                "status": match.get("status"),
+                "measured_kwh": match.get("ha_kwh"),
+                "deviation_kwh": match.get("delta_kwh"),
+                "deviation_percent": match.get("delta_percent"),
+                "deviation_cost": match.get("delta_cost"),
+            }
+        )
+
+    unreimbursed = sorted(
+        (u for u in store_archive["unreimbursed"].values() if u.get("vin") == vin),
+        key=lambda u: u.get("start", ""),
+        reverse=True,
+    )[:10]
+
+    # live state
+    live: dict[str, Any] = {"charging": False}
+    for tracker in runtime.trackers.values():
+        if tracker.session and tracker.vehicle_id == vehicle.id:
+            live = {
+                "charging": True,
+                "charge_point": tracker.subentry.title,
+                "since": tracker.session.start.isoformat(),
+                "kwh": _r(tracker.session.kwh),
+            }
+    result = runtime.reconciliation.data
+    state = result.home_charging_state(vehicle.id)[0] if result else None
+    card = data.home_card(vehicle.id)
+    mapped = vehicle.id in vehicle_mappings(entry)
+
+    return {
+        "vehicle": {
+            "vin": vehicle.vin,
+            "name": vehicle.name,
+            "manufacturer": vehicle.manufacturer,
+            "model": vehicle.model,
+            "fleet": vehicle.fleet_name,
+            "battery_kwh": vehicle.battery_kwh,
+            "last_sync": vehicle.last_sync_at.isoformat() if vehicle.last_sync_at else None,
+            "in_portal": vehicle.id not in data.retired,
+            "reconciled": mapped,
+        },
+        "currency": data.user.currency,
+        "deviation_threshold": float(options(entry)[CONF_DEVIATION_PERCENT]),
+        "tariff": card.price_per_kwh(True) if card else None,
+        "state": "charging" if live["charging"] else (state.value if state else None),
+        "live": live,
+        "current_month": month_row(current),
+        "previous_month": month_row(month_key(month_start(now, -1))),
+        "months": filled,
+        "totals": totals,
+        "charges": recent,
+        "not_reimbursed": unreimbursed,
+        "updated": data.fetched_at.isoformat(),
+    }
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): WS_DASHBOARD,
+        vol.Optional("vin"): str,
+        vol.Optional("entity_id"): str,
+        vol.Optional("months", default=13): vol.All(int, vol.Range(min=1, max=60)),
+        vol.Optional("charges", default=20): vol.All(int, vol.Range(min=0, max=200)),
+    }
+)
+@callback
+def ws_dashboard(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return the dashboard data of a vehicle."""
+    found = find_vehicle(hass, msg.get("vin"), msg.get("entity_id"))
+    if found is None:
+        connection.send_error(msg["id"], "not_found", "No TRONITY vehicle found")
+        return
+    entry, vin = found
+    connection.send_result(msg["id"], build_dashboard(entry, vin, msg["months"], msg["charges"]))
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_VEHICLES})
+@callback
+def ws_vehicles(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """List the vehicles (card editor)."""
+    connection.send_result(msg["id"], vehicle_list(hass))
+
+
+@callback
+def async_setup_websocket(hass: HomeAssistant) -> None:
+    """Register the websocket commands."""
+    websocket_api.async_register_command(hass, ws_dashboard)
+    websocket_api.async_register_command(hass, ws_vehicles)

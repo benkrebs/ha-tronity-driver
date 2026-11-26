@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
 import probatio as vol
@@ -418,10 +418,30 @@ class ChargePointSubentryFlow(ConfigSubentryFlow):
 class VehicleSubentryFlow(ConfigSubentryFlow):
     """Map a TRONITY vehicle to its Home Assistant vehicle entities."""
 
-    def __init__(self) -> None:
-        """Initialize."""
-        self._vehicle_id: str | None = None
-        self._device_id: str | None = None
+    _vehicle_id: str | None = None
+    _device_id: str | None = None
+
+    async def _guard(
+        self, step: Callable[[dict[str, Any] | None], Awaitable[SubentryFlowResult]], user_input: Any
+    ) -> SubentryFlowResult:
+        """Show an abort with a log entry instead of an HTTP 500 on unexpected errors."""
+        try:
+            return await step(user_input)
+        except Exception:
+            LOGGER.exception("Vehicle mapping flow failed")
+            return self.async_abort(reason="unknown")
+
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Choose the TRONITY vehicle and (optionally) its Home Assistant device."""
+        return await self._guard(self._step_user, user_input)
+
+    async def async_step_signals(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Choose the entities describing the vehicle."""
+        return await self._guard(self._step_signals, user_input)
+
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Change device and entities of a mapped vehicle."""
+        return await self._guard(self._step_reconfigure, user_input)
 
     def _runtime_entry(self) -> TronityConfigEntry | None:
         entry: TronityConfigEntry = self._get_entry()
@@ -430,20 +450,30 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
         return entry
 
     def _suggest_device(self, vin: str) -> str | None:
-        """Device of another integration that carries the VIN."""
-        registry = dr.async_get(self.hass)
-        for device in registry.devices:
-            if DOMAIN in {d for d, _ in device.identifiers}:
-                continue
-            if device.serial_number == vin or any(vin in str(i) for _, i in device.identifiers):
-                device_id: str = device.id
-                return device_id
+        """Device of another integration that carries the VIN (best effort, never raises)."""
+        try:
+            for device in dr.async_get(self.hass).devices:
+                parts = [str(part) for ident in device.identifiers for part in ident]
+                if DOMAIN in {str(ident[0]) for ident in device.identifiers if ident}:
+                    continue
+                if device.serial_number == vin or any(vin in part for part in parts):
+                    device_id: str = device.id
+                    return device_id
+        except Exception:
+            LOGGER.exception("Could not search the device registry for VIN %s", vin)
         return None
 
     def _suggest_entities(self, device_id: str | None) -> dict[str, str]:
-        """Pick SoC, location and charging entities of the HA vehicle device."""
+        """Pick SoC, location and charging entities of the HA vehicle device (never raises)."""
         if not device_id:
             return {}
+        try:
+            return self._entities_of(device_id)
+        except Exception:
+            LOGGER.exception("Could not read the entities of device %s", device_id)
+            return {}
+
+    def _entities_of(self, device_id: str) -> dict[str, str]:
         suggestions: dict[str, str] = {}
         for entity in er.async_entries_for_device(er.async_get(self.hass), device_id):
             device_class = entity.device_class or entity.original_device_class
@@ -493,20 +523,20 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
             CONF_CHARGE_POINTS: list(user_input.get(CONF_CHARGE_POINTS) or []),
         }
 
-    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+    async def _step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Choose the TRONITY vehicle and (optionally) its Home Assistant device."""
         entry = self._runtime_entry()
         if entry is None:
             return self.async_abort(reason="entry_not_loaded")
         data = entry.runtime_data.coordinator.data
         mapped = set(vehicle_mappings(entry))
-        free = [v for v in data.vehicles.values() if v.id not in mapped]
+        free = [v for v in data.vehicles.values() if v.id not in mapped and v.id not in data.retired]
         if not free:
             return self.async_abort(reason="no_vehicles")
         if user_input is not None:
             self._vehicle_id = user_input[CONF_VEHICLE_ID]
             self._device_id = user_input.get(CONF_DEVICE_ID) or None
-            return await self.async_step_signals()
+            return await self._step_signals()
         schema = vol.Schema(
             {
                 vol.Required(CONF_VEHICLE_ID, default=free[0].id): SelectSelector(
@@ -526,7 +556,7 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
             ),
         )
 
-    async def async_step_signals(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+    async def _step_signals(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Choose the entities describing the vehicle (suggested from its device)."""
         entry = self._runtime_entry()
         if entry is None:
@@ -555,7 +585,7 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
             description_placeholders={"vehicle": vehicle.name},
         )
 
-    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+    async def _step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         """Change device and entities of a mapped vehicle."""
         subentry = self._get_reconfigure_subentry()
         if user_input is not None:
