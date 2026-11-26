@@ -11,7 +11,7 @@
         },
         "data_description": {
           "email": "Benutzername im TRONITY-Driver-Portal.",
-          "portal_url": "Adresse deines Fahrer-Portals, z. B. https://lim.tronity.io."
+          "portal_url": "Adresse deines Fahrer-Portals (Standard: {portal})."
         },
         "sections": {
           "advanced": {
@@ -20,7 +20,7 @@
               "api_url": "API-URL"
             },
             "data_description": {
-              "api_url": "Nur nötig, wenn die API nicht dem Portal folgt (Standard: Portal-Adresse mit Präfix api-, z. B. https://api-lim.tronity.io)."
+              "api_url": "Nur nötig, wenn die API nicht dem Portal folgt (Standard: Portal-Adresse mit Präfix api-)."
             }
           }
         }

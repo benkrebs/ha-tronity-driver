@@ -13,6 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.components.recorder.common import async_wait_recording_done
 
 from custom_components.tronity_driver.const import DOMAIN
 
@@ -72,6 +73,7 @@ async def test_reconciliation(
     fired = sorted(e.data["type"] for e in events)
     assert fired == ["deviation", "not_reimbursed"]
 
+    await async_wait_recording_done(hass)
     stats = await get_instance(hass).async_add_executor_job(list_statistic_ids, hass)
     ids = {s["statistic_id"] for s in stats}
     vin = VIN.lower()
