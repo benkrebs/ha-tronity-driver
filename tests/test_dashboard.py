@@ -96,6 +96,15 @@ async def test_dashboard(
     await client.send_json_auto_id({"type": f"{DOMAIN}/dashboard", "vin": "NOPE"})
     assert (await client.receive_json())["error"]["code"] == "not_found"
 
+    # refresh button: reads the portal again and returns fresh dashboard data
+    patch_client.get_charges.reset_mock()
+    await client.send_json_auto_id({"type": f"{DOMAIN}/refresh", "vin": VIN, "months": 0, "charges": 5000})
+    refreshed = await client.receive_json()
+    assert refreshed["success"], refreshed
+    assert refreshed["result"]["vehicle"]["vin"] == VIN
+    assert len(refreshed["result"]["charges"]) == 19
+    patch_client.get_charges.assert_awaited()
+
     http = await hass_client()
     response = await http.get("/tronity_driver/tronity-driver-card.js")
     assert response.status == 200

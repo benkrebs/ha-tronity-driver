@@ -52,7 +52,8 @@ default_period: month    # month | quarter | year | all
 charges_view: table      # table | gallery
 ```
 
-Every view has a period bar: previous / next / today and month, quarter, year or all.
+Every view has a period bar: previous / next / today and month, quarter, year or all. The button in the header
+reads the portal and reconciles right away (same as `tronity_driver.refresh`).
 
 - **Overview:** home charging of the period as a flow *per vehicle → measured → billed* (kWh and €) with
   losses and TRONITY delta, refund, billing missing, balance with an electricity price, totals.

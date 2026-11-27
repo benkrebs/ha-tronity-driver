@@ -10,7 +10,7 @@
  *   default_period: month | quarter | year | all
  *   charges_view: table | gallery
  */
-const VERSION = "0.4.0";
+const VERSION = "0.4.1";
 
 const TEXT = {
   de: {
@@ -28,6 +28,7 @@ const TEXT = {
     notFound: "Kein TRONITY-Fahrzeug gefunden", retired: "Nicht mehr im Portal", chargingAt: "Lädt an",
     notMapped: "Abgleich nicht eingerichtet – Fahrzeug unter der Integration zuordnen.",
     homeRateMissing: "Heimtarif fehlt", evidenceLabel: "Beleg", tariff: "Heimtarif",
+    refresh: "Daten aktualisieren", updated: "Stand", refreshFailed: "Aktualisierung fehlgeschlagen",
     evidence: { tronity: "TRONITY-Ladung", charging: "Ladestatus „lädt“", soc: "Ladezustand stieg" },
     why_geofence: "TRONITY hat die Ladung, aber ohne Heimtarif (Geofence/Adresse prüfen)",
     why_pending: "TRONITY hat noch keine Fahrzeugdaten danach – letzte Synchronisierung",
@@ -54,6 +55,7 @@ const TEXT = {
     notFound: "No TRONITY vehicle found", retired: "No longer in the portal", chargingAt: "Charging at",
     notMapped: "Reconciliation not set up – map the vehicle in the integration.",
     homeRateMissing: "Home rate missing", evidenceLabel: "Evidence", tariff: "Home rate",
+    refresh: "Refresh data", updated: "As of", refreshFailed: "Refresh failed",
     evidence: { tronity: "TRONITY charge", charging: "charging status", soc: "state of charge rose" },
     why_geofence: "TRONITY has the charge, but without home rate (check geofence/address)",
     why_pending: "TRONITY has no vehicle data after that yet – last sync",
@@ -121,20 +123,41 @@ class TronityDriverCard extends HTMLElement {
   }
   get _locale() { return this._hass?.locale?.language || this._hass?.language || "en"; }
 
+  _msg(type) {
+    const msg = { type, months: 0, charges: 5000 };
+    if (this._config.vin) msg.vin = this._config.vin;
+    if (this._config.entity) msg.entity_id = this._config.entity;
+    return msg;
+  }
+
   async _fetch() {
-    if (!this._hass || !this._config || this._loading) return;
+    if (!this._hass || !this._config || this._loading || this._refreshing) return;
     this._loading = true;
     try {
-      const msg = { type: "tronity_driver/dashboard", months: 0, charges: 5000 };
-      if (this._config.vin) msg.vin = this._config.vin;
-      if (this._config.entity) msg.entity_id = this._config.entity;
-      this._data = await this._hass.callWS(msg);
+      this._data = await this._hass.callWS(this._msg("tronity_driver/dashboard"));
       this._anchor ??= this._data.current_month.month;
       this._error = undefined;
     } catch (err) {
       this._error = err?.code === "not_found" ? this._t.notFound : err?.message || String(err);
     } finally {
       this._loading = false;
+      this._render();
+    }
+  }
+
+  /** Read the portal and reconcile now, then show the fresh data. */
+  async _refresh() {
+    if (!this._hass || !this._config || this._refreshing) return;
+    this._refreshing = true;
+    this._refreshError = undefined;
+    try {
+      this._data = await this._hass.callWS(this._msg("tronity_driver/refresh"));
+      this._anchor ??= this._data.current_month.month;
+      this._error = undefined;
+    } catch (err) {
+      this._refreshError = err?.message || String(err);
+    } finally {
+      this._refreshing = false;
       this._render();
     }
   }
@@ -257,6 +280,7 @@ class TronityDriverCard extends HTMLElement {
     on("[data-pmode]", (d) => { this._periodMode = d.pmode; });
     on("[data-shift]", (d) => { if (d.shift === "now") this._anchor = this._data.current_month.month; else this._shift(Number(d.shift)); });
     on("[data-goto]", (d) => { this._tab = "charges"; this._filter = d.goto; });
+    on("[data-refresh]", () => { this._refresh(); });
   }
 
   _header() {
@@ -264,6 +288,9 @@ class TronityDriverCard extends HTMLElement {
     const chip = state ? `<span class="chip" style="--c:${STATE_COLOR[state]}"><ha-icon icon="${STATE_ICON[state]}"></ha-icon>${esc(t.states[state] || state)}</span>` : "";
     const retired = v.in_portal ? "" : `<span class="chip" style="--c:var(--tdc-muted)">${t.retired}</span>`;
     const meta = [v.manufacturer, v.model, v.fleet].filter(Boolean).map(esc).join(" · ");
+    const stamp = d.updated ? `${t.updated} ${this._date(d.updated)}` : "";
+    const refresh = `<button class="icon refresh ${this._refreshing ? "spin" : ""} ${this._refreshError ? "failed" : ""}" data-refresh ${this._refreshing ? "disabled" : ""}
+      title="${esc(this._refreshError ? `${t.refreshFailed}: ${this._refreshError}` : `${t.refresh} · ${stamp}`)}" aria-label="${esc(t.refresh)}"><ha-icon icon="${this._refreshError ? "mdi:sync-alert" : "mdi:refresh"}"></ha-icon></button>`;
     const live = d.live?.charging
       ? `<div class="live"><span class="pulse"></span>${t.chargingAt} ${esc(d.live.charge_point)} · ${this._num(d.live.kwh, 2)} kWh</div>` : "";
     return `
@@ -274,6 +301,7 @@ class TronityDriverCard extends HTMLElement {
           <div class="meta">${meta}${d.tariff ? ` · ${t.tariff} ${this._money(d.tariff, 3)}/kWh` : ""}</div>
         </div>
         <div class="chips">${retired}${chip}</div>
+        ${refresh}
       </div>${live}`;
   }
 
@@ -637,6 +665,12 @@ const STYLE = `
   button.icon { border: none; background: var(--tdc-surface); color: var(--primary-text-color); width: 30px; height: 30px; border-radius: 8px; cursor: pointer; display: grid; place-items: center; }
   button.icon ha-icon { --mdc-icon-size: 20px; }
   button.icon[disabled] { opacity: .35; cursor: default; }
+  button.refresh { flex: none; background: none; color: var(--tdc-muted); }
+  button.refresh:hover { color: var(--tdc-primary); background: var(--tdc-surface); }
+  button.refresh.failed { color: var(--tdc-red); }
+  button.refresh.spin[disabled] { opacity: 1; color: var(--tdc-primary); }
+  button.refresh.spin ha-icon { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   button.now { border: 1px solid var(--divider-color); background: none; color: var(--tdc-primary); border-radius: 8px; padding: 4px 10px; cursor: pointer; font-size: .8rem; }
   button.now.hidden { visibility: hidden; }
   .segmented { display: inline-flex; padding: 3px; border-radius: 10px; background: var(--tdc-surface); margin-bottom: 8px; }

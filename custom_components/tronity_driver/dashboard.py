@@ -26,6 +26,7 @@ from .data import (
 from .history import archive
 
 WS_DASHBOARD = f"{DOMAIN}/dashboard"
+WS_REFRESH = f"{DOMAIN}/refresh"
 WS_VEHICLES = f"{DOMAIN}/vehicles"
 
 
@@ -318,15 +319,15 @@ def build_dashboard(
     }
 
 
-@websocket_api.websocket_command(
-    {
-        vol.Required("type"): WS_DASHBOARD,
-        vol.Optional("vin"): str,
-        vol.Optional("entity_id"): str,
-        vol.Optional("months", default=13): vol.All(int, vol.Range(min=0, max=600)),
-        vol.Optional("charges", default=20): vol.All(int, vol.Range(min=0, max=5000)),
-    }
-)
+_DASHBOARD_PARAMS: dict[vol.Marker | str, Any] = {
+    vol.Optional("vin"): str,
+    vol.Optional("entity_id"): str,
+    vol.Optional("months", default=13): vol.All(int, vol.Range(min=0, max=600)),
+    vol.Optional("charges", default=20): vol.All(int, vol.Range(min=0, max=5000)),
+}
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_DASHBOARD, **_DASHBOARD_PARAMS})
 @callback
 def ws_dashboard(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
@@ -337,6 +338,26 @@ def ws_dashboard(
         connection.send_error(msg["id"], "not_found", "No TRONITY vehicle found")
         return
     entry, vin = found
+    connection.send_result(msg["id"], build_dashboard(hass, entry, vin, msg["months"], msg["charges"]))
+
+
+@websocket_api.websocket_command({vol.Required("type"): WS_REFRESH, **_DASHBOARD_PARAMS})
+@websocket_api.async_response
+async def ws_refresh(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Read the portal, reconcile and return the fresh dashboard data."""
+    found = find_vehicle(hass, msg.get("vin"), msg.get("entity_id"))
+    if found is None:
+        connection.send_error(msg["id"], "not_found", "No TRONITY vehicle found")
+        return
+    entry, vin = found
+    runtime = entry.runtime_data
+    await runtime.coordinator.async_refresh()
+    await runtime.reconciliation.async_refresh()
+    if not runtime.coordinator.last_update_success:
+        connection.send_error(msg["id"], "refresh_failed", str(runtime.coordinator.last_exception or ""))
+        return
     connection.send_result(msg["id"], build_dashboard(hass, entry, vin, msg["months"], msg["charges"]))
 
 
@@ -351,4 +372,5 @@ def ws_vehicles(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
 def async_setup_websocket(hass: HomeAssistant) -> None:
     """Register the websocket commands."""
     websocket_api.async_register_command(hass, ws_dashboard)
+    websocket_api.async_register_command(hass, ws_refresh)
     websocket_api.async_register_command(hass, ws_vehicles)
