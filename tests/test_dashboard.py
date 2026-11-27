@@ -79,6 +79,10 @@ async def test_dashboard(
     assert data["totals"]["refund"] == pytest.approx(24.37, abs=0.01)
     assert data["totals"]["since"] == "2026-10"
 
+    everything = await _dashboard(hass_ws_client, hass, vin=VIN, months=0, charges=5000)
+    assert [m["month"] for m in everything["months"]] == ["2026-10", "2026-11"]
+    assert len(everything["charges"]) == 19
+
     # lookup through an entity of the vehicle
     entity_id = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{VIN}_refund_month")
     assert (await _dashboard(hass_ws_client, hass, entity_id=entity_id))["vehicle"]["vin"] == VIN

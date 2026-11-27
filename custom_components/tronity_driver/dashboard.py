@@ -196,6 +196,9 @@ def build_dashboard(
         }
 
     current = month_key(now)
+    if months <= 0:  # all months since the first charge
+        first = keys_all[0] if (keys_all := sorted({*tronity, *recon_months})) else current
+        months = (int(current[:4]) - int(first[:4])) * 12 + int(current[5:]) - int(first[5:]) + 1
     first_shown = month_key(month_start(now, -(months - 1)))
     keys = sorted({*tronity, *recon_months, current})
     by_key = {k: month_row(k) for k in keys if k >= first_shown}
@@ -265,7 +268,7 @@ def build_dashboard(
         (dict(u) for u in store_archive["unreimbursed"].values() if u.get("vin") == vin),
         key=lambda u: u.get("start", ""),
         reverse=True,
-    )[:20]
+    )[:500]
     for item in unreimbursed:
         # sessions after TRONITY's last sync with the manufacturer cannot be in TRONITY yet
         item["tronity_pending"] = bool(
@@ -320,8 +323,8 @@ def build_dashboard(
         vol.Required("type"): WS_DASHBOARD,
         vol.Optional("vin"): str,
         vol.Optional("entity_id"): str,
-        vol.Optional("months", default=13): vol.All(int, vol.Range(min=1, max=60)),
-        vol.Optional("charges", default=20): vol.All(int, vol.Range(min=0, max=200)),
+        vol.Optional("months", default=13): vol.All(int, vol.Range(min=0, max=600)),
+        vol.Optional("charges", default=20): vol.All(int, vol.Range(min=0, max=5000)),
     }
 )
 @callback
