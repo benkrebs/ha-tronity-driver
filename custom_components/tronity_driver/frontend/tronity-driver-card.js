@@ -10,7 +10,7 @@
  *   default_period: month | quarter | year | all
  *   charges_view: table | gallery
  */
-const VERSION = "0.5.1";
+const VERSION = "0.5.2";
 
 const TEXT = {
   de: {

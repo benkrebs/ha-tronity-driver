@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "tronity-driver"
-version = "0.5.1"
+version = "0.5.2"
 description = "Unofficial async client and CLI for the TRONITY Driver portal (charging sessions, reimbursements) incl. reconciliation helpers"
 readme = "README.md"
 license = "MIT"
