@@ -52,12 +52,14 @@ charges: 15              # rows in the charge list
 default_tab: overview    # overview | history | charges
 ```
 
-- **Overview:** refund this/last month, home energy (TRONITY), measured energy, deviation (% / kWh / money),
-  not reimbursed energy, actual cost and balance, TRONITY vs. measured bars, totals since the first charge.
+- **Overview:** home charging of the month as a flow *per vehicle → measured → billed* (kWh and €) with
+  losses and TRONITY delta, refund, billing missing, balance with an electricity price, totals.
 - **History:** monthly charts for energy (TRONITY vs. measured), refund vs. actual cost and deviation, plus a
   month table.
-- **Charges:** recent charges with category, SoC, place, cost and reconciliation badge; measured home charging
-  without refund on top.
+- **Charges:** per charge *per vehicle (battery) / measured / billed (kWh, €)* with losses and TRONITY delta
+  (absolute and %), filter pills (home, your Home Assistant zones, other places, billing missing) and sorting
+  (newest, amount). Open items explain why (charge missing in TRONITY, home rate missing, TRONITY not synced yet)
+  and which evidence links them to the vehicle.
 
 ## Long-term data
 

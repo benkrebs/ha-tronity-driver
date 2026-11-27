@@ -159,6 +159,9 @@ class ReconciliationCoordinator(DataUpdateCoordinator[ReconcileResult]):
                         vehicle_id=vehicle_id,
                         charge_point_ids=(*allowed_charge_points(entry, mapping), *self.archived),
                         refund_price=card.price_per_kwh(True) if card else None,
+                        synced_until=vehicle.last_sync_at
+                        if (vehicle := tronity.vehicles.get(vehicle_id))
+                        else None,
                     )
                 )
             charges = [
@@ -174,12 +177,33 @@ class ReconciliationCoordinator(DataUpdateCoordinator[ReconcileResult]):
             now=now,
             tz=dt_util.get_default_time_zone(),
             settings=self.settings,
+            charge_point_locations=self._locations(),
         )
         self._emit(result, now, first=self.data is None)
         if tronity is not None:
             update_archive(self.store, tronity, result)
         if tronity is not None:
             update_reconciliation_statistics(self.hass, self.store, tronity, result, self.sessions, mappings)
+        return result
+
+    def _zone_location(self, cp_id: str) -> list[float] | None:
+        """``[lat, lon, radius]`` of the zone of an active charge point."""
+        zone = self.config_entry.subentries[cp_id].data.get(CONF_ZONE) or "zone.home"
+        state = self.hass.states.get(zone)
+        if state is None:
+            return None
+        lat, lon = state.attributes.get("latitude"), state.attributes.get("longitude")
+        if lat is None or lon is None:
+            return None
+        return [float(lat), float(lon), float(state.attributes.get("radius", 100))]
+
+    def _locations(self) -> dict[str, tuple[float, float, float]]:
+        """Where the charge points are (archived ones keep their last known place)."""
+        result: dict[str, tuple[float, float, float]] = {}
+        for cp_id, log in self.store.sessions["charge_points"].items():
+            location = log.get("location")
+            if location and len(location) == 3:
+                result[cp_id] = (float(location[0]), float(location[1]), float(location[2]))
         return result
 
     def _meter_ok(self, cp_id: str) -> bool:
@@ -233,8 +257,12 @@ class ReconciliationCoordinator(DataUpdateCoordinator[ReconcileResult]):
         if existing is not None:
             existing["title"] = subentry.title
             existing.pop("archived_at", None)  # charge point was re-added
+            if (location := self._zone_location(cp_id)) and existing.get("location") != location:
+                existing["location"] = location
+                self.store.save_sessions()
         log = existing or {
             "title": subentry.title,
+            "location": self._zone_location(cp_id),
             "log_start": (now - self.backfill).isoformat(),
             "processed_until": (now - self.backfill).isoformat(),
             "sessions": [],

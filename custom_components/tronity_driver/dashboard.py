@@ -12,6 +12,8 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
+from .api import ChargeCategory
+from .api.reconcile import GEOCODING_SLACK_M, distance_m
 from .const import CONF_DEVIATION_PERCENT, DOMAIN
 from .data import (
     TronityConfigEntry,
@@ -73,8 +75,41 @@ def vehicle_list(hass: HomeAssistant) -> list[dict[str, Any]]:
     ]
 
 
+def ha_zones(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """Zones of Home Assistant (home first), used to place charges."""
+    zones = []
+    for state in hass.states.async_all("zone"):
+        lat, lon = state.attributes.get("latitude"), state.attributes.get("longitude")
+        if lat is None or lon is None or state.attributes.get("passive"):
+            continue
+        zones.append(
+            {
+                "id": "home" if state.entity_id == "zone.home" else state.entity_id.split(".", 1)[1],
+                "name": state.name,
+                "icon": state.attributes.get("icon")
+                or ("mdi:home" if state.entity_id == "zone.home" else None),
+                "latitude": float(lat),
+                "longitude": float(lon),
+                "radius": float(state.attributes.get("radius", 100)),
+            }
+        )
+    return sorted(zones, key=lambda z: (z["id"] != "home", z["name"]))
+
+
+def place_of(zones: list[dict[str, Any]], latitude: float | None, longitude: float | None) -> str | None:
+    """Smallest zone containing a position (TRONITY geocoding gets some slack)."""
+    if latitude is None or longitude is None:
+        return None
+    inside = [
+        z
+        for z in zones
+        if distance_m(z["latitude"], z["longitude"], latitude, longitude) <= z["radius"] + GEOCODING_SLACK_M
+    ]
+    return min(inside, key=lambda z: z["radius"])["id"] if inside else None
+
+
 def build_dashboard(
-    entry: TronityConfigEntry, vin: str, months: int = 13, charges: int = 20
+    hass: HomeAssistant, entry: TronityConfigEntry, vin: str, months: int = 13, charges: int = 20
 ) -> dict[str, Any]:
     """Everything the card shows for one vehicle."""
     runtime = entry.runtime_data
@@ -135,6 +170,7 @@ def build_dashboard(
             "home_kwh": _r(t.get("home_kwh", 0.0)),
             "refund": _r(t.get("refund", 0.0), 2),
             "hours": _r(t.get("hours", 0.0), 1),
+            "matched_battery_kwh": _r(loss.get("battery_kwh")),
             "loss_percent": _r((t.get("home_billed_with_battery", 0.0) / battery - 1) * 100, 1)
             if battery
             else None,
@@ -194,11 +230,19 @@ def build_dashboard(
         "since": keys[0] if keys else current,
     }
 
+    zones = ha_zones(hass)
     recent = []
     for charge in reversed(vehicle_charges[-charges:]):
         match = recon_charges.get(charge.id, {})
+        category = data.category(charge)
+        place = place_of(zones, charge.latitude, charge.longitude)
+        if place is None and category is ChargeCategory.HOME:
+            place = "home"
         recent.append(
             {
+                "place": place,
+                # charged at home, but TRONITY did not apply the home rate → nothing is reimbursed
+                "billing_missing": place == "home" and category is not ChargeCategory.HOME,
                 "id": charge.id,
                 "start": charge.start.isoformat(),
                 "end": charge.end.isoformat(),
@@ -218,10 +262,15 @@ def build_dashboard(
         )
 
     unreimbursed = sorted(
-        (u for u in store_archive["unreimbursed"].values() if u.get("vin") == vin),
+        (dict(u) for u in store_archive["unreimbursed"].values() if u.get("vin") == vin),
         key=lambda u: u.get("start", ""),
         reverse=True,
-    )[:10]
+    )[:20]
+    for item in unreimbursed:
+        # sessions after TRONITY's last sync with the manufacturer cannot be in TRONITY yet
+        item["tronity_pending"] = bool(
+            vehicle.last_sync_at and item.get("end", "") > vehicle.last_sync_at.isoformat()
+        )
 
     # live state
     live: dict[str, Any] = {"charging": False}
@@ -260,6 +309,8 @@ def build_dashboard(
         "totals": totals,
         "charges": recent,
         "not_reimbursed": unreimbursed,
+        "zones": [{"id": z["id"], "name": z["name"], "icon": z["icon"]} for z in zones],
+        "tronity_synced_until": vehicle.last_sync_at.isoformat() if vehicle.last_sync_at else None,
         "updated": data.fetched_at.isoformat(),
     }
 
@@ -283,7 +334,7 @@ def ws_dashboard(
         connection.send_error(msg["id"], "not_found", "No TRONITY vehicle found")
         return
     entry, vin = found
-    connection.send_result(msg["id"], build_dashboard(entry, vin, msg["months"], msg["charges"]))
+    connection.send_result(msg["id"], build_dashboard(hass, entry, vin, msg["months"], msg["charges"]))
 
 
 @websocket_api.websocket_command({vol.Required("type"): WS_VEHICLES})

@@ -245,6 +245,60 @@ def test_other_vehicle_at_same_charge_point_is_ignored():
     assert result.charge_point_month("cp1", "2026-11").unassigned_kwh == pytest.approx(8.0)
 
 
+HOME = (48.1, 11.8, 50.0)
+WORK = (48.2, 11.57)
+
+
+def located(charge: ChargeInput, where: tuple[float, ...]) -> ChargeInput:
+    from dataclasses import replace
+
+    return replace(charge, latitude=where[0], longitude=where[1])
+
+
+def test_session_at_home_while_tronity_says_work_is_another_car():
+    """The i3 charges at home during the day while the X3 charges at work (TRONITY)."""
+    work = located(other("work", T0, 9, 18.0), WORK)
+    i3 = session(T0 + timedelta(hours=2), 3, 6.0, signals={"A": CandidateSignals(zone=None, soc_delta=60)})
+    result = reconcile(
+        vehicles=[VEHICLE_A],
+        charges=[work],
+        sessions=[i3],
+        coverage=COVER,
+        now=NOW,
+        tz=TZ,
+        charge_point_locations={"cp1": HOME},
+    )
+    assert result.sessions[0].vehicle_id is None
+    assert result.unreimbursed == []
+
+
+def test_geofence_only_for_charges_at_the_charge_point():
+    at_home = located(other("nohome", T0, 3, 6.4), HOME)
+    logged = session(T0, 3, 6.0)
+    result = reconcile(
+        vehicles=[VEHICLE_A],
+        charges=[at_home],
+        sessions=[logged],
+        coverage=COVER,
+        now=NOW,
+        tz=TZ,
+        charge_point_locations={"cp1": HOME},
+    )
+    item = result.unreimbursed[0]
+    assert (item.hint, item.tronity_charge_id, item.evidence) == ("geofence", "nohome", ["tronity"])
+
+
+def test_waiting_while_tronity_has_not_synced():
+    vehicle = VehicleConfig("A", refund_price=0.34, synced_until=T0 - timedelta(hours=1))
+    logged = session(T0, 3, 6.0, signals={"A": CandidateSignals(charging=1.0, soc_delta=55)})
+    result = run([], [logged], vehicles=(vehicle,))
+    item = result.unreimbursed[0]
+    assert item.status is UnreimbursedStatus.WAITING  # days old, but TRONITY has no data yet
+    assert item.hint == "tronity_not_synced"
+    assert item.evidence == ["charging", "soc"]
+    assert item.soc_delta == 55
+
+
 def test_charge_point_restriction():
     vehicles = (VehicleConfig("A", charge_point_ids=("cp2",)), VehicleConfig("B"))
     charging = {"A": CandidateSignals(charging=1.0), "B": CandidateSignals(charging=1.0)}

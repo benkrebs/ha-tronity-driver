@@ -7,6 +7,7 @@ was measured, the deviation, and which measured energy TRONITY did not reimburse
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
@@ -157,6 +158,8 @@ class VehicleConfig:
     """Charge points the vehicle may use; empty means all."""
     refund_price: float | None = None
     """Fallback reimbursement price per kWh (active home rate)."""
+    synced_until: datetime | None = None
+    """Last data sync of TRONITY with the manufacturer; later sessions cannot be in TRONITY yet."""
 
     def may_use(self, charge_point_id: str) -> bool:
         """Whether the vehicle may charge at the charge point."""
@@ -175,6 +178,8 @@ class ChargeInput:
     is_home: bool
     cost: float | None = None
     price: float | None = None
+    latitude: float | None = None
+    longitude: float | None = None
 
     @classmethod
     def from_charge(cls, charge: Charge, cards: Mapping[str, Card]) -> ChargeInput:
@@ -191,6 +196,8 @@ class ChargeInput:
             is_home=charge.is_home(cards),
             cost=charge.cost,
             price=price,
+            latitude=charge.latitude,
+            longitude=charge.longitude,
         )
 
 
@@ -231,8 +238,11 @@ class UnreimbursedEnergy:
     cost: float | None = None
     """Value of the energy at the reimbursement price."""
     hint: str | None = None
-    """``geofence`` if TRONITY has a non-home charge at the same time."""
+    """``geofence`` if TRONITY has a charge without home rate at the charge point at that time."""
     tronity_charge_id: str | None = None
+    evidence: list[str] = field(default_factory=list)
+    """Why the session belongs to the vehicle: ``tronity``, ``charging``, ``soc``."""
+    soc_delta: float | None = None
 
 
 @dataclass(slots=True)
@@ -248,6 +258,7 @@ class SessionAssignment:
     reason: str
     matched_kwh: float = 0.0
     actual_cost: float | None = None
+    evidence: list[str] = field(default_factory=list)
 
 
 @dataclass(slots=True)
@@ -367,6 +378,14 @@ def _overlap(a_start: datetime, a_end: datetime, b_start: datetime, b_end: datet
     return max(0.0, (min(a_end, b_end) - max(a_start, b_start)).total_seconds())
 
 
+def distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great-circle distance in metres."""
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = p2 - p1, math.radians(lon2 - lon1)
+    h = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * 6_371_000 * math.asin(math.sqrt(h))
+
+
 def _merge(intervals: list[tuple[datetime, datetime]]) -> list[tuple[datetime, datetime]]:
     merged: list[tuple[datetime, datetime]] = []
     for start, end in sorted(intervals):
@@ -398,6 +417,9 @@ def _windows(charges: Sequence[ChargeInput], tolerance: timedelta) -> dict[str, 
     return windows
 
 
+GEOCODING_SLACK_M = 250.0
+"""TRONITY's geocoded charge positions scatter a bit around the real place."""
+
 MIN_TRONITY_OVERLAP = 0.5
 """Share of a session a TRONITY charge of the vehicle must cover to count as evidence."""
 
@@ -406,22 +428,27 @@ def attribute_session(
     session: LoggedSession,
     candidates: Iterable[str],
     tronity_overlap: Mapping[str, float] | None = None,
+    elsewhere: Mapping[str, float] | None = None,
 ) -> tuple[str | None, str]:
     """Pick the vehicle that charged during ``session``.
 
     TRONITY records every charge of its vehicles (from the manufacturer's data), so a measured session
     only belongs to a vehicle with *positive evidence*: a TRONITY charge of that vehicle covering most of
-    the session, a "charging" status or a rising state of charge. Being parked at home is not enough –
-    another car (not in TRONITY) may use the same charge point.
+    the session *at this charge point*, a "charging" status or a rising state of charge. A TRONITY charge
+    of the vehicle at another place (e.g. at work) at the same time rules the vehicle out. Being parked
+    at home is not enough – another car (not in TRONITY) may use the same charge point.
 
     Returns ``(vehicle_id, reason)``; ``vehicle_id`` is ``None`` for sessions of other vehicles or when
     the evidence is ambiguous.
     """
     tronity_overlap = tronity_overlap or {}
+    elsewhere = elsewhere or {}
     scored: list[tuple[float, str]] = []
     for vehicle_id in candidates:
         signals = session.signals.get(vehicle_id, CandidateSignals())
         overlap = tronity_overlap.get(vehicle_id, 0.0)
+        if elsewhere.get(vehicle_id, 0.0) >= MIN_TRONITY_OVERLAP:
+            continue  # TRONITY saw the vehicle charging at another place at that time
         if signals.zone is not None and signals.zone <= 0.0:
             continue  # known to be elsewhere
         if signals.soc_delta is not None and signals.soc_delta <= -1.0:
@@ -457,8 +484,13 @@ def reconcile(
     now: datetime,
     tz: tzinfo,
     settings: ReconcileSettings | None = None,
+    charge_point_locations: Mapping[str, tuple[float, float, float]] | None = None,
 ) -> ReconcileResult:
-    """Reconcile home charges of ``vehicles`` against measured ``sessions``."""
+    """Reconcile home charges of ``vehicles`` against measured ``sessions``.
+
+    ``charge_point_locations`` maps charge points to ``(latitude, longitude, radius_m)`` so TRONITY charges
+    can be placed at (or away from) a charge point.
+    """
     settings = settings or ReconcileSettings()
     result = ReconcileResult()
     configs = {v.vehicle_id: v for v in vehicles}
@@ -468,32 +500,48 @@ def reconcile(
         if charge.vehicle_id in configs:
             charges_by_vehicle[charge.vehicle_id].append(charge)
     windows: dict[str, tuple[datetime, datetime]] = {}
-    # every TRONITY charge of a vehicle (home or not) is evidence that the vehicle was charging
-    charge_windows_by_vehicle: dict[str, list[tuple[datetime, datetime]]] = defaultdict(list)
-    for vehicle_id, vehicle_charges in charges_by_vehicle.items():
+    for vehicle_charges in charges_by_vehicle.values():
         windows.update(_windows(vehicle_charges, settings.tolerance))
-        charge_windows_by_vehicle[vehicle_id] = _merge(
-            [(c.start - settings.tolerance, c.end + settings.tolerance) for c in vehicle_charges]
-        )
+    locations = charge_point_locations or {}
+
+    def placement(charge: ChargeInput, charge_point_id: str) -> bool | None:
+        """Whether a charge happened at the charge point (``None`` = unknown)."""
+        if charge.is_home:
+            return True
+        location = locations.get(charge_point_id)
+        if location is None or charge.latitude is None or charge.longitude is None:
+            return None
+        lat, lon, radius = location
+        return distance_m(lat, lon, charge.latitude, charge.longitude) <= radius + GEOCODING_SLACK_M
+
+    def share(logged: LoggedSession, charges_: Iterable[ChargeInput]) -> float:
+        intervals = _merge([(c.start - settings.tolerance, c.end + settings.tolerance) for c in charges_])
+        duration = max(logged.session.duration.total_seconds(), 1.0)
+        return min(1.0, sum(_overlap(logged.start, logged.end, a, b) for a, b in intervals) / duration)
 
     # 1. attribute sessions
     assigned: dict[str, list[LoggedSession]] = defaultdict(list)
     assignments: dict[str, SessionAssignment] = {}
     for logged in sorted(sessions, key=lambda s: s.start):
         candidates = [v.vehicle_id for v in vehicles if v.may_use(logged.charge_point_id)]
-        duration = max(logged.session.duration.total_seconds(), 1.0)
-        overlap = {
-            vid: min(
-                1.0,
-                sum(
-                    _overlap(logged.start, logged.end, low, high)
-                    for low, high in charge_windows_by_vehicle.get(vid, [])
-                )
-                / duration,
-            )
-            for vid in candidates
-        }
-        chosen, reason = attribute_session(logged, candidates, overlap)
+        overlap: dict[str, float] = {}
+        away: dict[str, float] = {}
+        for vid in candidates:
+            vehicle_charges = charges_by_vehicle.get(vid, [])
+            here = [c for c in vehicle_charges if placement(c, logged.charge_point_id) is not False]
+            there = [c for c in vehicle_charges if placement(c, logged.charge_point_id) is False]
+            overlap[vid] = share(logged, here)
+            away[vid] = share(logged, there)
+        chosen, reason = attribute_session(logged, candidates, overlap, away)
+        evidence: list[str] = []
+        if chosen:
+            signals = logged.signals.get(chosen, CandidateSignals())
+            if overlap.get(chosen, 0.0) >= MIN_TRONITY_OVERLAP:
+                evidence.append("tronity")
+            if signals.charging:
+                evidence.append("charging")
+            if signals.soc_delta is not None and signals.soc_delta >= 1.0:
+                evidence.append("soc")
         assignment = SessionAssignment(
             session_id=logged.id,
             charge_point_id=logged.charge_point_id,
@@ -503,6 +551,7 @@ def reconcile(
             vehicle_id=chosen,
             reason=reason,
             actual_cost=logged.kwh * logged.price if logged.price is not None else None,
+            evidence=evidence,
         )
         assignments[logged.id] = assignment
         result.sessions.append(assignment)
@@ -572,16 +621,18 @@ def reconcile(
             unmatched = logged.kwh - assignments[logged.id].matched_kwh
             if unmatched < settings.min_energy_kwh:
                 continue
+            pending_sync = config.synced_until is not None and logged.end > config.synced_until
             status = (
                 UnreimbursedStatus.WAITING
-                if now < logged.end + settings.tronity_wait
+                if pending_sync or now < logged.end + settings.tronity_wait
                 else UnreimbursedStatus.NOT_REIMBURSED
             )
             geofence = next(
                 (
                     c
                     for c in others
-                    if _overlap(
+                    if placement(c, logged.charge_point_id) is not False
+                    and _overlap(
                         logged.start,
                         logged.end,
                         c.start - settings.tolerance,
@@ -601,8 +652,10 @@ def reconcile(
                     kwh=unmatched,
                     status=status,
                     cost=unmatched * config.refund_price if config.refund_price is not None else None,
-                    hint="geofence" if geofence else None,
+                    hint="geofence" if geofence else ("tronity_not_synced" if pending_sync else None),
                     tronity_charge_id=geofence.id if geofence else None,
+                    evidence=list(assignments[logged.id].evidence),
+                    soc_delta=logged.signals.get(vehicle_id, CandidateSignals()).soc_delta,
                 )
             )
 

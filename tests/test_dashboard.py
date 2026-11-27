@@ -42,8 +42,17 @@ async def test_dashboard(
     hass_ws_client: Any,
     hass_client: Any,
 ) -> None:
+    hass.states.async_set(
+        "zone.work", "0", {"latitude": 48.2, "longitude": 11.57, "radius": 300, "friendly_name": "Arbeit"}
+    )
     await _setup(hass, config_entry)
     data = await _dashboard(hass_ws_client, hass, vin=VIN, months=13, charges=5)
+    assert {"id": "work", "name": "Arbeit", "icon": None} in data["zones"]
+    assert [c["place"] for c in data["charges"]] == ["work", "work", "work", "home", "home"]
+    assert not any(c["billing_missing"] for c in data["charges"])
+    assert data["not_reimbursed"][0]["evidence"] == ["charging"]
+    assert data["not_reimbursed"][0]["tronity_pending"] is False
+    assert data["current_month"]["matched_battery_kwh"] == pytest.approx(47.083, abs=0.01)
     assert data["vehicle"]["name"] == "X3"
     assert data["vehicle"]["reconciled"] is True
     assert data["vehicle"]["in_portal"] is True

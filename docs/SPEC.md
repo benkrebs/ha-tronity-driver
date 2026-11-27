@@ -100,10 +100,10 @@ Jede Änderung an Optionen/Subentries lädt den Eintrag neu.
 |---|---|
 | R1 | **Session-Log:** je Ladepunkt werden Zählerstände aus dem Recorder seit `processed_until` gelesen (Zustände; älter als Purge → Stundenstatistik), Sessions erkannt (Mindestleistung, Pause, Mindestenergie; mit Leistungssensor genauere Grenzen) und mit 5-min-Energieprofil gespeichert. Erstimport rückwirkend (Option). |
 | R2 | **Signale je Session und Kandidat** (Fahrzeuge, denen der Ladepunkt erlaubt ist) aus der Recorder-Historie: Anteil der Zeit in der Zone, Anteil „lädt“, SoC-Zuwachs. |
-| R3 | **Zuordnung nur mit Beleg:** Eine Session gehört einem Fahrzeug nur, wenn eine TRONITY-Ladung dieses Fahrzeugs (beliebige Kategorie) mindestens 50 % der Session abdeckt, sein Ladestatus „lädt“ meldet oder sein SoC steigt. „Ist zu Hause“ allein reicht nicht (anderes Auto am selben Ladepunkt, z. B. i3 ohne TRONITY). Ausgeschlossen: Fahrzeug nachweislich nicht in der Zone, SoC sinkt. Mehrere belegte Kandidaten: Score 3·Überlappung + 2·Ladestatus + 2·SoC + 1·Zone, Vorsprung ≥ 0,5; sonst „nicht zugeordnet“ (= anderes Fahrzeug). |
+| R3 | **Zuordnung nur mit Beleg:** Eine Session gehört einem Fahrzeug nur, wenn eine TRONITY-Ladung dieses Fahrzeugs **am Ladepunkt** (Heimtarif oder Position in der Zone + 250 m) mindestens 50 % der Session abdeckt, sein Ladestatus „lädt“ meldet oder sein SoC steigt. „Ist zu Hause“ allein reicht nicht (anderes Auto am selben Ladepunkt, z. B. i3 ohne TRONITY). Ausgeschlossen: Fahrzeug nachweislich nicht in der Zone, SoC sinkt, oder TRONITY zeigt zur selben Zeit eine Ladung an einem anderen Ort (z. B. Arbeit). Mehrere belegte Kandidaten: Score 3·Überlappung + 2·Ladestatus + 2·SoC + 1·Zone, Vorsprung ≥ 0,5; sonst „nicht zugeordnet“ (= anderes Fahrzeug). |
 | R4 | **Matching je Heimladung:** HA-Energie der zugeordneten Sessions im Fenster `[start − Toleranz, end + Toleranz]` (zu Nachbarladungen in der Mitte begrenzt, Profil-Interpolation). Ergebnis: `ha_kwh`, `Δ kWh = TRONITY − HA`, `Δ % = Δ/HA`, `Δ € = Δ kWh × Erstattungspreis`, tatsächliche Kosten (falls Preis konfiguriert). |
 | R5 | **Status je Heimladung:** `ok`, `deviation` (|Δ %| > Schwelle **und** |Δ kWh| > Schwelle), `tronity_only` (keine HA-Energie), `no_data` (nicht jeder erlaubte Ladepunkt hat lückenlose Daten für das Fenster – das Log beginnt erst mit dem ersten Zählerwert und rückt nur bei verfügbarem Zähler vor). |
-| R6 | **Nicht erstattete Energie:** Session-Energie eines Fahrzeugs außerhalb aller Heimladungsfenster ≥ Mindestenergie → `waiting` (innerhalb Wartezeit) bzw. `not_reimbursed`; Hinweis `geofence`, wenn TRONITY zur selben Zeit eine Nicht-Heim-Ladung hat. Wert in € = kWh × Erstattungspreis der aktiven Home-Card. |
+| R6 | **Nicht erstattete Energie:** Session-Energie eines Fahrzeugs außerhalb aller Heimladungsfenster ≥ Mindestenergie → `waiting` (innerhalb Wartezeit) bzw. `not_reimbursed`; Hinweis `geofence`, wenn TRONITY zur selben Zeit eine Nicht-Heim-Ladung hat. Wert in € = kWh × Erstattungspreis der aktiven Home-Card. Sessions nach der letzten TRONITY-Synchronisierung (`lastSyncAt`) bleiben `waiting` (Hinweis „TRONITY noch nicht synchronisiert“). |
 | R7 | **Monatsaggregate** je Fahrzeug und je Ladepunkt (lokale Zeitzone), siehe §5. |
 | R8 | **Ereignisse** (einmalig je Ladung/Session): neue Ladung, neue Heimladung, Abweichung, nicht erstattet, nur TRONITY. |
 | R9 | Abgleich läuft nach jedem TRONITY-Abruf, alle 10 min und 1 min nach Ende einer Live-Session. |
@@ -189,7 +189,7 @@ bei Zuordnung zusätzlich `_measured_home_energy` (aus Session-Profil), `_deviat
 `custom:tronity-driver-card` wird von der Integration selbst ausgeliefert und registriert (kein separater
 Download). Daten über WebSocket `tronity_driver/dashboard` (Fahrzeug, Live-Status, Monatswerte, Summen, letzte
 Ladungen, nicht erstattete Sessions) und `tronity_driver/vehicles` (Editor). Reiter Übersicht / Verlauf /
-Ladungen; Farben der Abweichung richten sich nach der konfigurierten Schwelle.
+Ladungen. Übersicht als Energiefluss *laut Fahrzeug → gemessen → abgerechnet (kWh, €)* mit Δ absolut/%; Ladungsliste mit Filterpillen (Zuhause, HA-Zonen, andere Orte, Abrechnung fehlt) und Sortierung (neueste, Menge); offene Vorgänge mit Begründung/Beleg. Farben der Abweichung richten sich nach der konfigurierten Schwelle.
 
 ### 5.6 Datenerhalt
 

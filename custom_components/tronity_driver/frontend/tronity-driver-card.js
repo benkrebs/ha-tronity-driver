@@ -10,7 +10,7 @@
  *   charges: 15          # rows in the charges list
  *   default_tab: overview | history | charges
  */
-const VERSION = "0.2.1";
+const VERSION = "0.3.0";
 
 const TEXT = {
   de: {
@@ -18,9 +18,19 @@ const TEXT = {
     refund: "Erstattung", thisMonth: "diesen Monat", lastMonth: "Vormonat",
     homeEnergy: "Heimladung (TRONITY)", measured: "Gemessen", deviation: "Abweichung",
     notReimbursed: "Nicht erstattet", actualCost: "Tatsächliche Kosten", balance: "Saldo",
-    homeCharges: "Heimladungen", chargesCount: "Ladungen", losses: "Ladeverluste",
-    lossesMeasured: "Ladeverluste (gemessen)", lossesModel: "Ladeverluste (TRONITY-Modell)", model: "TRONITY-Modell",
-    battery: "Batterie", billed: "abgerechnet", otherVehicles: "andere Fahrzeuge",
+    homeCharges: "Heimladungen", chargesCount: "Ladungen", losses: "Ladeverlust",
+    lossesMeasured: "Ladeverluste (gemessen)", lossesModel: "Ladeverluste (TRONITY-Modell)", model: "TRONITY-Aufschlag",
+    battery: "Batterie", billed: "Abgerechnet", otherVehicles: "andere Fahrzeuge",
+    vehicle: "Laut Fahrzeug", vehicleShort: "Fahrzeug", vehicleSub: "in die Batterie", measuredSub: "Zähler", tronityVsMeasured: "TRONITY vs. gemessen",
+    tronityVsMeasuredShort: "Δ TRONITY", energyFlow: "Heimladen", noHomeCharges: "Keine Heimladungen",
+    billingMissing: "Abrechnung fehlt", missingAlert: "Heimladung(en) ohne Abrechnung – ansehen",
+    homeRateMissing: "Heimtarif fehlt", all: "Alle", home: "Zuhause", otherPlaces: "Andere Orte",
+    sortDate: "Neueste", sortKwh: "Menge", evidenceLabel: "Beleg",
+    evidence: { tronity: "TRONITY-Ladung", charging: "Ladestatus „lädt“", soc: "Ladezustand stieg" },
+    why_geofence: "TRONITY hat die Ladung, aber ohne Heimtarif (Geofence/Adresse prüfen)",
+    why_pending: "TRONITY hat noch keine Fahrzeugdaten danach – letzte Synchronisierung",
+    why_missing: "In TRONITY fehlt die Ladung",
+    historyNote: "Laut Fahrzeug und gemessen beziehen sich auf abgeglichene Heimladungen",
     tariff: "Heimtarif", lifetime: "Gesamt seit", energy: "Energie", money: "Erstattung",
     tronity: "TRONITY", measuredShort: "Gemessen", cost: "Kosten", none: "Keine Daten",
     chargingAt: "Lädt an", since: "seit", notMapped: "Abgleich nicht eingerichtet – Fahrzeug unter der Integration zuordnen.",
@@ -42,9 +52,19 @@ const TEXT = {
     refund: "Refund", thisMonth: "this month", lastMonth: "last month",
     homeEnergy: "Home charging (TRONITY)", measured: "Measured", deviation: "Deviation",
     notReimbursed: "Not reimbursed", actualCost: "Actual cost", balance: "Balance",
-    homeCharges: "home charges", chargesCount: "charges", losses: "Charging losses",
-    lossesMeasured: "Charging losses (measured)", lossesModel: "Charging losses (TRONITY model)", model: "TRONITY model",
-    battery: "battery", billed: "billed", otherVehicles: "other vehicles",
+    homeCharges: "home charges", chargesCount: "charges", losses: "Losses",
+    lossesMeasured: "Charging losses (measured)", lossesModel: "Charging losses (TRONITY model)", model: "TRONITY surcharge",
+    battery: "battery", billed: "Billed", otherVehicles: "other vehicles",
+    vehicle: "Per vehicle", vehicleShort: "vehicle", vehicleSub: "into the battery", measuredSub: "meter", tronityVsMeasured: "TRONITY vs. measured",
+    tronityVsMeasuredShort: "Δ TRONITY", energyFlow: "Home charging", noHomeCharges: "No home charges",
+    billingMissing: "Billing missing", missingAlert: "home charge(s) without billing – show",
+    homeRateMissing: "Home rate missing", all: "All", home: "Home", otherPlaces: "Other places",
+    sortDate: "Newest", sortKwh: "Amount", evidenceLabel: "Evidence",
+    evidence: { tronity: "TRONITY charge", charging: "charging status", soc: "state of charge rose" },
+    why_geofence: "TRONITY has the charge, but without home rate (check geofence/address)",
+    why_pending: "TRONITY has no vehicle data after that yet – last sync",
+    why_missing: "The charge is missing in TRONITY",
+    historyNote: "per vehicle and measured refer to reconciled home charges",
     tariff: "Home rate", lifetime: "Total since", energy: "Energy", money: "Refund",
     tronity: "TRONITY", measuredShort: "Measured", cost: "Cost", none: "No data",
     chargingAt: "Charging at", since: "since", notMapped: "Reconciliation not set up – map the vehicle in the integration.",
@@ -159,9 +179,10 @@ class TronityDriverCard extends HTMLElement {
     return (value > 0 ? "+" : "") + fmt(value);
   }
 
-  _monthLabel(key, long = false) {
+  _monthLabel(key, long = false, compact = false) {
     const [y, m] = key.split("-").map(Number);
-    return new Intl.DateTimeFormat(this._locale, { month: long ? "long" : "short", ...(long ? { year: "numeric" } : {}) }).format(new Date(y, m - 1, 1));
+    const options = compact ? { month: "short", year: "2-digit" } : { month: long ? "long" : "short", ...(long ? { year: "numeric" } : {}) };
+    return new Intl.DateTimeFormat(this._locale, options).format(new Date(y, m - 1, 1));
   }
 
   _date(iso) {
@@ -189,6 +210,12 @@ class TronityDriverCard extends HTMLElement {
       el.addEventListener("click", () => { this._tab = el.dataset.tab; this._render(); }));
     this.shadowRoot.querySelectorAll("[data-mode]").forEach((el) =>
       el.addEventListener("click", () => { this._mode = el.dataset.mode; this._render(); }));
+    this.shadowRoot.querySelectorAll("[data-filter]").forEach((el) =>
+      el.addEventListener("click", () => { this._filter = el.dataset.filter; this._render(); }));
+    this.shadowRoot.querySelectorAll("[data-sort]").forEach((el) =>
+      el.addEventListener("click", () => { this._sort = el.dataset.sort; this._render(); }));
+    this.shadowRoot.querySelectorAll("[data-goto]").forEach((el) =>
+      el.addEventListener("click", () => { this._tab = "charges"; this._filter = el.dataset.goto; this._render(); }));
   }
 
   _header() {
@@ -227,65 +254,77 @@ class TronityDriverCard extends HTMLElement {
     </div>`;
   }
 
+  _delta(value, base, neutral = false) {
+    // absolute and relative difference as a chip; only TRONITY vs. meter is judged by the threshold
+    if (value === null || value === undefined || !base) return "";
+    const diff = value - base, pct = (diff / base) * 100, unit = "kWh";
+    const color = neutral ? "var(--tdc-blue)" : this._deviationColor(pct);
+    return `<span class="delta" style="--c:${color}">${this._signed(diff, (x) => `${this._num(x, 2)} ${unit}`)} · ${this._signed(pct, (x) => `${this._num(x)} %`)}</span>`;
+  }
+
+  _flow(m) {
+    // vehicle (battery, OEM data) → meter → TRONITY billing, for the home charges of the month
+    const t = this._t, d = this._data;
+    const reconciled = d.vehicle.reconciled && m.matched_measured_kwh;
+    const battery = reconciled ? m.matched_battery_kwh : m.home_battery_kwh;
+    const measured = reconciled ? m.matched_measured_kwh : null;
+    const billed = reconciled ? m.matched_tronity_kwh : m.home_billed_with_battery_kwh;
+    if (!battery && !billed) return `<div class="flow empty">${t.noHomeCharges}</div>`;
+    const node = (icon, label, value, sub, color) => `
+      <div class="node" style="--c:${color}">
+        <div class="node-label"><ha-icon icon="${icon}"></ha-icon>${label}</div>
+        <div class="node-value">${value === null || value === undefined ? "–" : `${this._num(value, 1)} <small>kWh</small>`}</div>
+        ${sub ? `<div class="node-sub">${sub}</div>` : ""}
+      </div>`;
+    const step = (title, chip) => `<div class="step"><span>${title}</span>${chip || "<span class='delta muted'>–</span>"}</div>`;
+    const nodes = [node("mdi:car-battery", t.vehicle, battery, t.vehicleSub, "var(--tdc-muted)")];
+    const steps = [];
+    if (reconciled) {
+      nodes.push(node("mdi:meter-electric", t.measured, measured, t.measuredSub, "var(--tdc-teal)"));
+      steps.push(step(`${t.losses} <i>(${t.vehicleShort} → ${t.measuredSub})</i>`, this._delta(measured, battery, true)));
+      steps.push(step(`${t.tronityVsMeasured}`, this._delta(billed, measured)));
+    } else {
+      steps.push(step(`${t.model} <i>(${t.vehicleShort} → TRONITY)</i>`, this._delta(billed, battery, true)));
+    }
+    nodes.push(node("mdi:cash-check", t.billed, billed, `<b>${this._money(m.refund)}</b> ${t.refund.toLowerCase()}`, "var(--tdc-primary)"));
+    return `<div class="flow flow-${nodes.length}">${nodes.join("")}</div><div class="steps">${steps.join("")}</div>`;
+  }
+
   _overview() {
     const d = this._data, t = this._t, m = d.current_month, p = d.previous_month, tot = d.totals;
     const reconciled = d.vehicle.reconciled;
+    const missing = (d.not_reimbursed || []).filter((u) => u.status === "not_reimbursed");
+    const missingKwh = m.not_reimbursed_kwh || 0;
     const kpis = [
       this._kpi(`${t.refund} · ${t.thisMonth}`, this._money(m.refund), `${t.lastMonth}: ${this._money(p.refund)}`, "var(--tdc-green)", "mdi:cash-refund"),
-      this._kpi(t.homeEnergy, `${this._num(m.home_kwh)} kWh`, `${m.home_charges} ${t.homeCharges} · ${m.charges} ${t.chargesCount}`, "var(--tdc-primary)", "mdi:home-lightning-bolt"),
+      this._kpi(t.homeCharges, `${m.home_charges}`, `${m.charges} ${t.chargesCount} · ${this._num(m.home_kwh)} kWh ${t.billed.toLowerCase()}`, "var(--tdc-primary)", "mdi:home-lightning-bolt"),
     ];
     if (reconciled) {
-      kpis.push(
-        this._kpi(t.measured, `${this._num(m.measured_kwh)} kWh`,
-          `${m.measured_sessions ?? 0} ${t.homeCharges}${m.other_vehicles_kwh ? ` · ${t.otherVehicles}: ${this._num(m.other_vehicles_kwh)} kWh` : ""}`,
-          "var(--tdc-teal)", "mdi:meter-electric"),
-        this._kpi(t.deviation, this._signed(m.deviation_percent, (x) => `${this._num(x)} %`),
-          `${this._signed(m.deviation_kwh, (x) => `${this._num(x, 2)} kWh`)} · ${this._signed(m.deviation_cost, (x) => this._money(x))}`,
-          this._deviationColor(m.deviation_percent), "mdi:delta"),
-        this._kpi(t.notReimbursed, `${this._num(m.not_reimbursed_kwh ?? 0, 2)} kWh`, this._money(m.not_reimbursed_cost ?? 0),
-          (m.not_reimbursed_kwh || 0) > 0 ? "var(--tdc-red)" : "var(--tdc-muted)", "mdi:cash-remove"),
-      );
+      kpis.push(this._kpi(t.billingMissing, `${this._num(missingKwh, 1)} kWh`,
+        `${this._money(m.not_reimbursed_cost || 0)}${m.other_vehicles_kwh ? ` · ${t.otherVehicles}: ${this._num(m.other_vehicles_kwh)} kWh` : ""}`,
+        missingKwh > 0 ? "var(--tdc-red)" : "var(--tdc-muted)", "mdi:cash-remove"));
       if (m.actual_cost !== null && m.actual_cost !== undefined) {
         kpis.push(this._kpi(t.balance, this._signed(m.balance, (x) => this._money(x)), `${t.actualCost}: ${this._money(m.actual_cost)}`,
           (m.balance || 0) >= 0 ? "var(--tdc-green)" : "var(--tdc-red)", "mdi:scale-balance"));
       }
     }
-    kpis.push(this._lossKpi(m));
-    const compare = reconciled && (m.matched_tronity_kwh || m.matched_measured_kwh) ? this._compareBar(m) : "";
     const hint = reconciled ? "" : `<div class="hint"><ha-icon icon="mdi:information-outline"></ha-icon>${t.notMapped}</div>`;
+    const alert = missing.length
+      ? `<button class="alert" data-goto="missing"><ha-icon icon="mdi:alert-circle"></ha-icon>${missing.length} ${t.missingAlert}</button>`
+      : "";
     return `
+      <div class="section-label">${t.energyFlow} · ${esc(this._monthLabel(m.month, true))}</div>
+      ${this._flow(m)}
+      ${alert}
       <div class="kpis">${kpis.join("")}</div>
-      ${compare}
       <div class="mini">${this._chart(d.months.slice(-6), "energy", true)}</div>
       ${hint}
       <div class="totals">
         <span>${t.lifetime} ${esc(this._monthLabel(tot.since, true))}</span>
         <span><b>${this._money(tot.refund)}</b> ${t.refund}</span>
-        <span><b>${this._num(tot.home_kwh, 0)} kWh</b> ${t.homeEnergy.split(" (")[0]}</span>
-        ${reconciled ? `<span style="color:${this._deviationColor(tot.deviation_percent)}"><b>${this._signed(tot.deviation_percent, (x) => `${this._num(x)} %`)}</b> ${t.deviation}</span>` : ""}
+        <span><b>${this._num(tot.home_kwh, 0)} kWh</b> ${t.billed}</span>
+        ${reconciled ? `<span style="color:${this._deviationColor(tot.deviation_percent)}"><b>${this._signed(tot.deviation_percent, (x) => `${this._num(x)} %`)}</b> ${t.tronityVsMeasured}</span>` : ""}
       </div>`;
-  }
-
-  _lossKpi(m) {
-    // TRONITY reports the energy that reached the battery (manufacturer data) and bills more (TCU
-    // model incl. losses). With a meter the real losses (meter vs. battery) are shown.
-    const t = this._t, icon = "mdi:transmission-tower-export";
-    if (m.measured_loss_percent !== null && m.measured_loss_percent !== undefined) {
-      return this._kpi(t.lossesMeasured, `${this._num(m.measured_loss_percent)} %`,
-        `${t.model}: ${m.loss_percent === null ? "–" : `${this._num(m.loss_percent)} %`}`, "var(--tdc-muted)", icon);
-    }
-    return this._kpi(t.lossesModel, m.loss_percent === null ? "–" : `${this._num(m.loss_percent)} %`,
-      m.home_battery_kwh ? `${t.battery} ${this._num(m.home_battery_kwh)} → ${t.billed} ${this._num(m.home_billed_with_battery_kwh)} kWh` : t.thisMonth,
-      "var(--tdc-muted)", icon);
-  }
-
-  _compareBar(m) {
-    const t = this._t;
-    const a = m.matched_tronity_kwh || 0, b = m.matched_measured_kwh || 0, max = Math.max(a, b, 0.001);
-    return `<div class="compare">
-      <div class="row"><span>${t.tronity}</span><div class="bar"><div style="width:${(a / max) * 100}%;background:var(--tdc-primary)"></div></div><span>${this._num(a)} kWh</span></div>
-      <div class="row"><span>${t.measuredShort}</span><div class="bar"><div style="width:${(b / max) * 100}%;background:var(--tdc-teal)"></div></div><span>${this._num(b)} kWh</span></div>
-    </div>`;
   }
 
   _history() {
@@ -297,14 +336,16 @@ class TronityDriverCard extends HTMLElement {
         `<button class="${this._mode === key ? "active" : ""}" data-mode="${key}">${label}</button>`).join("")}</div>
       ${this._chart(d.months, this._mode, false)}
       <table class="months">
-        <thead><tr><th></th><th>${t.homeEnergy.split(" (")[0]}</th><th>${t.measuredShort}</th><th>${t.deviation}</th><th>${t.refund}</th></tr></thead>
+        <thead><tr><th></th><th>${t.vehicle}</th><th>${t.measured}</th><th>${t.billed}</th><th>${t.tronityVsMeasuredShort}</th><th>${t.refund}</th></tr></thead>
         <tbody>${rows.map((m) => `<tr>
-          <td>${esc(this._monthLabel(m.month, true))}</td>
-          <td>${this._num(m.home_kwh)} kWh</td>
-          <td>${m.measured_kwh === null ? "–" : `${this._num(m.measured_kwh)} kWh`}</td>
+          <td>${esc(this._monthLabel(m.month, false, true))}</td>
+          <td>${this._num(m.matched_battery_kwh ?? m.home_battery_kwh)}</td>
+          <td>${m.matched_measured_kwh === null || m.matched_measured_kwh === undefined ? "–" : this._num(m.matched_measured_kwh)}</td>
+          <td>${this._num(m.home_kwh)}</td>
           <td style="color:${this._deviationColor(m.deviation_percent)}">${this._signed(m.deviation_percent, (x) => `${this._num(x)} %`)}</td>
-          <td>${this._money(m.refund)}</td></tr>`).join("") || `<tr><td colspan="5" class="empty">${t.none}</td></tr>`}</tbody>
-      </table>`;
+          <td>${this._money(m.refund)}</td></tr>`).join("") || `<tr><td colspan="6" class="empty">${t.none}</td></tr>`}</tbody>
+      </table>
+      <div class="footnote">kWh · ${t.historyNote}</div>`;
   }
 
   _chart(months, mode, compact) {
@@ -358,37 +399,96 @@ class TronityDriverCard extends HTMLElement {
     return `<svg viewBox="0 0 ${W} ${H}" class="chart" preserveAspectRatio="none">${grid.join("")}${bars.join("")}</svg>${legend}`;
   }
 
+  _placeName(id) {
+    const t = this._t;
+    if (!id) return t.otherPlaces;
+    if (id === "home") return t.home;
+    return (this._data.zones || []).find((z) => z.id === id)?.name || id;
+  }
+
+  _filters() {
+    const d = this._data, t = this._t;
+    const counts = { all: d.charges.length, missing: 0 };
+    for (const c of d.charges) {
+      const key = c.place || "other";
+      counts[key] = (counts[key] || 0) + 1;
+      if (c.billing_missing) counts.missing += 1;
+    }
+    counts.missing += (d.not_reimbursed || []).length;
+    const zones = Object.keys(counts).filter((k) => !["all", "missing", "home", "other"].includes(k));
+    const pills = [["all", t.all], ["home", t.home], ...zones.map((z) => [z, this._placeName(z)]), ["other", t.otherPlaces], ["missing", t.billingMissing]];
+    return pills
+      .filter(([key]) => key === "all" || counts[key])
+      .map(([key, label]) => `<button class="pill ${this._filter === key ? "active" : ""} ${key === "missing" ? "pill-warn" : ""}" data-filter="${key}">${esc(label)}<span>${counts[key] || 0}</span></button>`)
+      .join("");
+  }
+
+  _chargeRow(c) {
+    const t = this._t;
+    const measured = c.measured_kwh !== null && c.measured_kwh !== undefined ? Number(c.measured_kwh) : null;
+    const badge = c.billing_missing
+      ? `<span class="badge" style="--c:var(--tdc-red)">${t.homeRateMissing}</span>`
+      : c.status && !["ok", "deviation"].includes(c.status)
+        ? `<span class="badge" style="--c:${STATE_COLOR[c.status]}">${esc(t.states[c.status] || c.status)}</span>`
+        : "";
+    const value = (label, v, extra = "") => `<div class="v"><span>${label}</span><b>${v === null || v === undefined ? "–" : `${this._num(v, 2)}`}</b>${extra}</div>`;
+    const deltas = measured !== null
+      ? `<span class="dl">${t.losses}</span>${this._delta(measured, c.battery_kwh, true)}<span class="dl">${t.tronityVsMeasuredShort}</span>${this._delta(c.kwh, measured)}`
+      : c.battery_kwh ? `<span class="dl">${t.model}</span>${this._delta(c.kwh, c.battery_kwh, true)}` : "";
+    return `
+      <div class="charge ${c.billing_missing ? "warn" : ""}">
+        <div class="cat cat-${esc(c.place === "home" ? "home" : c.category)}"><ha-icon icon="${c.place === "home" ? "mdi:home-lightning-bolt" : c.category === "company" ? "mdi:office-building" : "mdi:ev-station"}"></ha-icon></div>
+        <div class="info">
+          <div class="line1"><b>${esc(this._date(c.start))}</b><span class="place">${esc(this._placeName(c.place))}</span>${badge}</div>
+          <div class="values">
+            ${value(t.vehicle, c.battery_kwh)}
+            ${value(t.measured, measured)}
+            ${value(t.billed, c.kwh, c.cost !== null && c.cost !== undefined ? `<em>${this._money(c.cost)}</em>` : "")}
+          </div>
+          ${deltas ? `<div class="deltas">${deltas}</div>` : ""}
+          <div class="line2">${c.soc_start ?? "?"} → ${c.soc_end ?? "?"} % · ${esc(t.categories[c.category] || c.category)}${c.location ? ` · ${esc(c.location)}` : ""}</div>
+        </div>
+      </div>`;
+  }
+
+  _missingRow(u) {
+    const t = this._t;
+    const reasons = (u.evidence || []).map((e) => t.evidence[e] + (e === "soc" && u.soc_delta ? ` (+${this._num(u.soc_delta, 0)} %)` : ""));
+    const why = u.hint === "geofence" ? t.why_geofence
+      : u.tronity_pending || u.hint === "tronity_not_synced" ? `${t.why_pending} ${this._data.tronity_synced_until ? this._date(this._data.tronity_synced_until) : "–"}`
+      : t.why_missing;
+    return `
+      <div class="charge warn">
+        <div class="cat cat-missing"><ha-icon icon="mdi:meter-electric"></ha-icon></div>
+        <div class="info">
+          <div class="line1"><b>${esc(this._date(u.start))}</b><span class="place">${t.home}</span><span class="badge" style="--c:${STATE_COLOR[u.status]}">${esc(t.states[u.status] || u.status)}</span></div>
+          <div class="values">
+            ${`<div class="v"><span>${t.measured}</span><b>${this._num(u.kwh, 2)}</b></div>`}
+            ${`<div class="v"><span>${t.billed}</span><b>${this._num(0, 2)}</b>${u.cost !== null && u.cost !== undefined ? `<em>−${this._money(u.cost)}</em>` : ""}</div>`}
+          </div>
+          <div class="line2">${esc(why)}${reasons.length ? ` · ${t.evidenceLabel}: ${esc(reasons.join(", "))}` : ""}</div>
+        </div>
+      </div>`;
+  }
+
   _chargeList() {
     const t = this._t, d = this._data;
-    const status = (c) => {
-      if (!c.status) return "";
-      if (c.status === "ok" || c.status === "deviation") {
-        return `<span class="badge" style="--c:${this._deviationColor(c.deviation_percent)}">${this._signed(c.deviation_percent, (x) => `${this._num(x)} %`)}</span>`;
-      }
-      return `<span class="badge" style="--c:${STATE_COLOR[c.status]}">${esc(t.states[c.status] || c.status)}</span>`;
-    };
-    const rows = d.charges.map((c) => `
-      <div class="charge">
-        <div class="cat cat-${esc(c.category)}"><ha-icon icon="${c.category === "home" ? "mdi:home-lightning-bolt" : c.category === "company" ? "mdi:office-building" : "mdi:ev-station"}"></ha-icon></div>
-        <div class="info">
-          <div class="line1"><b>${this._num(c.kwh, 2)} kWh</b>${c.measured_kwh !== null && c.measured_kwh !== undefined ? `<span class="muted"> · ${t.measuredShort} ${this._num(c.measured_kwh, 2)} kWh</span>` : ""}${status(c)}</div>
-          <div class="line2">${esc(this._date(c.start))} · ${esc(t.categories[c.category] || c.category)} · ${c.soc_start ?? "?"} → ${c.soc_end ?? "?"} %${c.location ? ` · ${esc(c.location)}` : ""}</div>
+    const f = this._filter || "all";
+    let list = d.charges.filter((c) =>
+      f === "all" ? true : f === "missing" ? c.billing_missing : f === "other" ? !c.place : c.place === f);
+    if (this._sort === "kwh") list = list.slice().sort((a, b) => (b.kwh || 0) - (a.kwh || 0));
+    const missing = f === "all" || f === "missing" || f === "home" ? d.not_reimbursed || [] : [];
+    const sorted = this._sort === "kwh" ? missing.slice().sort((a, b) => (b.kwh || 0) - (a.kwh || 0)) : missing;
+    const toolbar = `
+      <div class="toolbar">
+        <div class="pills">${this._filters()}</div>
+        <div class="segmented small">
+          <button class="${this._sort !== "kwh" ? "active" : ""}" data-sort="date">${t.sortDate}</button>
+          <button class="${this._sort === "kwh" ? "active" : ""}" data-sort="kwh">${t.sortKwh}</button>
         </div>
-        <div class="money">${c.cost !== null && c.cost !== undefined ? this._money(c.cost) : ""}</div>
-      </div>`).join("") || `<div class="empty">${t.noCharges}</div>`;
-    const open = d.not_reimbursed.length
-      ? `<div class="section-title"><ha-icon icon="mdi:cash-remove"></ha-icon>${t.openSessions}</div>` +
-        d.not_reimbursed.map((u) => `
-        <div class="charge warn">
-          <div class="cat"><ha-icon icon="mdi:meter-electric"></ha-icon></div>
-          <div class="info">
-            <div class="line1"><b>${this._num(u.kwh, 2)} kWh</b><span class="badge" style="--c:${STATE_COLOR[u.status]}">${esc(t.states[u.status] || u.status)}</span></div>
-            <div class="line2">${esc(this._date(u.start))}${u.hint === "geofence" ? ` · ${t.hint_geofence}` : ""}</div>
-          </div>
-          <div class="money">${u.cost !== null && u.cost !== undefined ? this._money(u.cost) : ""}</div>
-        </div>`).join("")
-      : "";
-    return `<div class="list">${open}${rows}</div>`;
+      </div>`;
+    const rows = [...sorted.map((u) => this._missingRow(u)), ...list.map((c) => this._chargeRow(c))];
+    return `${toolbar}<div class="list">${rows.join("") || `<div class="empty">${t.noCharges}</div>`}</div>`;
   }
 }
 
@@ -457,7 +557,7 @@ const STYLE = `
   .hint { margin-top: 12px; display: flex; gap: 8px; align-items: center; font-size: .85rem; color: var(--tdc-muted); }
   .list { display: grid; gap: 8px; }
   .section-title { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: .9rem; color: var(--tdc-red); margin-top: 2px; }
-  .charge { display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--tdc-surface); }
+  .charge { display: grid; grid-template-columns: 36px 1fr; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--tdc-surface); }
   .charge.warn { background: color-mix(in srgb, var(--tdc-red) 10%, transparent); }
   .cat { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: color-mix(in srgb, var(--tdc-muted) 18%, transparent); color: var(--tdc-muted); }
   .cat-home { background: color-mix(in srgb, var(--tdc-primary) 18%, transparent); color: var(--tdc-primary); }
@@ -469,6 +569,51 @@ const STYLE = `
   .money { font-weight: 600; font-variant-numeric: tabular-nums; }
   .badge { font-size: .72rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
   .empty { color: var(--tdc-muted); text-align: center; padding: 16px; }
+  .section-label { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--tdc-muted); margin-bottom: 8px; }
+  .flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .flow.flow-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .node { position: relative; }
+  .flow .node:not(:last-child)::after { content: "›"; position: absolute; right: -8px; top: 50%; transform: translate(50%, -50%);
+    font-size: 1.2rem; color: var(--tdc-muted); z-index: 1; }
+  .steps { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 12px; }
+  .step { display: flex; align-items: center; gap: 6px; font-size: .78rem; color: var(--tdc-muted); }
+  .step i { font-style: normal; opacity: .75; }
+  .node { padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--c) 10%, var(--tdc-surface)); border: 1px solid color-mix(in srgb, var(--c) 25%, transparent); }
+  .node-label { font-size: .75rem; color: var(--tdc-muted); display: flex; gap: 4px; align-items: center; }
+  .node-label ha-icon { --mdc-icon-size: 16px; color: var(--c); }
+  .node-value { font-size: 1.35rem; font-weight: 650; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .node-value small { font-size: .7em; font-weight: 500; color: var(--tdc-muted); }
+  .node-sub { font-size: .75rem; color: var(--tdc-muted); margin-top: 2px; }
+  .node-sub b { color: var(--primary-text-color); }
+  .arrow { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 76px; position: relative; }
+  .arrow-title { font-size: .68rem; color: var(--tdc-muted); text-align: center; }
+  .arrow-line { width: 100%; height: 2px; background: linear-gradient(90deg, transparent, var(--divider-color)); position: relative; }
+  .arrow-line::after { content: ""; position: absolute; right: -2px; top: -4px; border: 5px solid transparent; border-left-color: var(--divider-color); }
+  .delta { font-size: .72rem; font-weight: 600; padding: 2px 7px; border-radius: 999px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .delta.muted { --c: var(--tdc-muted); }
+  .alert { width: 100%; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: none; border-radius: 12px; cursor: pointer; font: inherit; text-align: left;
+    color: var(--tdc-red); background: color-mix(in srgb, var(--tdc-red) 12%, transparent); }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill { border: 1px solid var(--divider-color); background: none; color: var(--primary-text-color); border-radius: 999px; padding: 5px 10px; font: inherit; font-size: .8rem; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .pill span { font-size: .72rem; color: var(--tdc-muted); }
+  .pill.active { background: var(--tdc-primary); border-color: var(--tdc-primary); color: #fff; }
+  .pill.active span { color: rgba(255,255,255,.85); }
+  .pill-warn:not(.active) { border-color: color-mix(in srgb, var(--tdc-red) 50%, transparent); color: var(--tdc-red); }
+  .pill-warn.active { background: var(--tdc-red); border-color: var(--tdc-red); }
+  .segmented.small { margin-bottom: 0; } .segmented.small button { padding: 4px 10px; font-size: .8rem; }
+  .place { font-size: .72rem; padding: 1px 7px; border-radius: 6px; background: var(--tdc-surface); color: var(--tdc-muted); }
+  .values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 6px 0 4px; }
+  .v { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+  .v span { font-size: .68rem; color: var(--tdc-muted); }
+  .v b { font-size: .95rem; }
+  .v em { font-style: normal; font-size: .75rem; color: var(--tdc-green); font-weight: 600; }
+  .deltas { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin-bottom: 4px; }
+  .dl { font-size: .68rem; color: var(--tdc-muted); }
+  .cat-missing { background: color-mix(in srgb, var(--tdc-red) 18%, transparent); color: var(--tdc-red); }
+  .footnote { font-size: .72rem; color: var(--tdc-muted); margin-top: 6px; }
+  .charge { align-items: start; }
+  @media (max-width: 420px) { .node-value { font-size: 1.1rem; } .node { padding: 10px; } }
   .chart-empty { padding: 32px; }
 `;
 
