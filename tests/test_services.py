@@ -96,6 +96,7 @@ async def test_get_reconciliation_and_diagnostics(
     assert statuses == ["deviation", "ok", "ok"]
     assert response["not_reimbursed"][0]["kwh"] == pytest.approx(6.0)
     assert response["not_reimbursed"][0]["vin"] == VIN
+    assert response["vehicle_charges"] == []  # no charging status/SoC mapped
     assert len(response["sessions"]) == 5
     assert list(response["months"][VIN]) == ["2026-11"]
 

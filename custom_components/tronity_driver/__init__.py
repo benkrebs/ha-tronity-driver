@@ -19,6 +19,7 @@ from homeassistant.helpers.typing import ConfigType
 from .api import TronityAuth, TronityClient
 from .const import (
     CONF_API_URL,
+    CONF_CHARGE_POINTS,
     CONF_INITIAL_SID,
     CONF_PORTAL_URL,
     CONF_VIN,
@@ -47,7 +48,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 SESSION_END_DELAY = 60
 CARD_FILE = "tronity-driver-card.js"
 CARD_URL = f"/{DOMAIN}/{CARD_FILE}"
-CARD_VERSION = "0.4.1"
+CARD_VERSION = "0.5.0"
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -115,6 +116,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: TronityConfigEntry) -> b
     entry.async_on_unload(cancel_pending)
 
     opts = options(entry)
+    _migrate_charge_point_selection(hass, entry, store)
     mappings = vehicle_mappings(entry)
     _remove_stale_recon_entities(hass, entry, {m.data[CONF_VIN] for m in mappings.values()})
     for cp_id, subentry in charge_points(entry).items():
@@ -135,6 +137,29 @@ async def async_setup_entry(hass: HomeAssistant, entry: TronityConfigEntry) -> b
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
+
+
+@callback
+def _migrate_charge_point_selection(
+    hass: HomeAssistant, entry: TronityConfigEntry, store: TronityStore
+) -> None:
+    """Vehicles that may use every charge point also use charge points added later (e.g. a wallbox).
+
+    Older versions pre-selected all charge points in the vehicle mapping, which locked out charge
+    points added afterwards; an empty selection now means "all".
+    """
+    done: list[str] = store.data.setdefault("migrations", [])
+    if "all_charge_points" in done:
+        return
+    existing = set(charge_points(entry))
+    for subentry in vehicle_mappings(entry).values():
+        chosen = set(subentry.data.get(CONF_CHARGE_POINTS) or [])
+        if chosen and existing and existing <= chosen:
+            hass.config_entries.async_update_subentry(
+                entry, subentry, data={**subentry.data, CONF_CHARGE_POINTS: []}
+            )
+    done.append("all_charge_points")
+    store.save()
 
 
 @callback

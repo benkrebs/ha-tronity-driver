@@ -385,3 +385,75 @@ def test_logged_session_roundtrip():
     assert LoggedSession.from_dict(json.loads(json.dumps(logged.as_dict()))) == logged
     assert logged.id == f"cp1:{T0.isoformat()}"
     assert month_key(datetime(2026, 11, 30, 23, 30, tzinfo=UTC), TZ) == "2026-12"
+
+
+def test_not_before_ignores_charges_and_sessions_before_the_contract():
+    before = session(T0 - timedelta(days=30), 3, 6.0, signals=CHARGING)
+    after = session(T0, 3, 6.0, signals=CHARGING)
+    early = home("early", T0 - timedelta(days=20), 3, 6.0)
+    result = reconcile(
+        vehicles=[VEHICLE_A],
+        charges=[early],
+        sessions=[before, after],
+        coverage={"cp1": Coverage(datetime(2026, 9, 1, tzinfo=UTC), NOW)},
+        now=NOW,
+        tz=TZ,
+        not_before=T0 - timedelta(days=1),
+    )
+    assert [u.session_id for u in result.unreimbursed] == [after.id]
+    assert result.charges == []
+    assert [s.session_id for s in result.sessions] == [after.id]
+    assert "2026-10" not in result.vehicle_months.get("A", {})
+
+
+def test_reported_vehicle_charges():
+    from tronity_driver.reconcile import VehicleChargeStatus
+    from tronity_driver.vehicle import VehicleCharge
+
+    def reported(start: datetime, hours: float, place: str | None = None) -> VehicleCharge:
+        return VehicleCharge(
+            start=start,
+            end=start + timedelta(hours=hours),
+            source="charging",
+            soc_start=20,
+            soc_end=60,
+            kwh=7.9,
+            place=place,
+        )
+
+    at_work = other("work", T0 - timedelta(days=2), 8, 17.0)
+    measured = session(T0, 3, 6.0, signals=CHARGING)
+    vehicle = {
+        "A": [
+            reported(T0 - timedelta(days=2, minutes=-5), 7.5, "work"),  # TRONITY has it
+            reported(T0, 3, "home"),  # measured, TRONITY missing → already unreimbursed
+            reported(T0 - timedelta(days=1), 2, None),  # public, missing in TRONITY
+            reported(NOW - timedelta(hours=3), 1, None),  # too recent
+            reported(T0 - timedelta(days=60), 2, None),  # before the contract
+        ],
+        "B": [reported(T0, 1)],  # not reconciled
+    }
+    result = reconcile(
+        vehicles=[VEHICLE_A],
+        charges=[at_work],
+        sessions=[measured],
+        coverage=COVER,
+        now=NOW,
+        tz=TZ,
+        reported_charges=vehicle,
+        not_before=datetime(2026, 10, 1, tzinfo=UTC),
+    )
+    statuses = [(m.place, m.status) for m in result.vehicle_charges]
+    assert statuses == [
+        ("work", VehicleChargeStatus.MATCHED),
+        (None, VehicleChargeStatus.MISSING),
+        ("home", VehicleChargeStatus.MEASURED),
+        (None, VehicleChargeStatus.WAITING),
+    ]
+    assert result.vehicle_charges[0].tronity_charge_id == "work"
+    assert result.vehicle_charges[2].session_id == measured.id
+    assert result.vehicle_charges[2].charge_point_id == "cp1"
+    month = result.vehicle_month("A", "2026-11")
+    assert month.tronity_missing_count == 1
+    assert month.tronity_missing_kwh == pytest.approx(7.9)
+    assert result.vehicle_charges[1].id.startswith("A:")

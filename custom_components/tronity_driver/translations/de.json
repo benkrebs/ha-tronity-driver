@@ -86,12 +86,14 @@
           "reconciliation": {
             "name": "Abgleich",
             "data": {
+              "contract_start": "Vertragsstart",
               "deviation_percent": "Auffällig ab Abweichung",
               "deviation_kwh": "… und mindestens",
               "tolerance": "Zeittoleranz",
               "tronity_wait": "Wartezeit auf TRONITY"
             },
             "data_description": {
+              "contract_start": "Ab diesem Tag gilt die Erstattung; Ladungen und gemessene Ladevorgänge davor werden ignoriert. Leer lassen: Tag der ersten Ladung in TRONITY.",
               "deviation_percent": "Eine Heimladung gilt als auffällig, wenn TRONITY und die gemessene Energie mehr als diesen Prozentsatz…",
               "deviation_kwh": "…und mehr als diese Energiemenge abweichen.",
               "tolerance": "Gemessene Energie so lange vor/nach einer TRONITY-Ladung gehört noch zu ihr.",
@@ -179,7 +181,7 @@
         },
         "signals": {
           "title": "Signale von {vehicle}",
-          "description": "Diese Entitäten zeigen, welches Fahrzeug an einem Ladepunkt geladen hat. Alle Signale sind optional; bei nur einem Fahrzeug je Ladepunkt ist keines nötig.",
+          "description": "Ladezustand und Ladestatus zeigen, welches Fahrzeug an einem Ladepunkt geladen hat, und machen Ladungen sichtbar, die TRONITY fehlen (auch unterwegs). Alle Signale sind optional.",
           "data": {
             "soc_entity": "Ladezustand",
             "location_entity": "Ort",
@@ -190,7 +192,7 @@
             "soc_entity": "Batteriestand in %.",
             "location_entity": "Device-Tracker oder Person des Fahrzeugs.",
             "charging_entity": "Binärsensor oder Sensor, der das Laden anzeigt (an / charging).",
-            "charge_points": "Wo dieses Fahrzeug laden darf. Keine Auswahl bedeutet alle."
+            "charge_points": "Wo dieses Fahrzeug laden darf. Keine Auswahl bedeutet alle Ladepunkte, auch später hinzugefügte (z. B. eine neue Wallbox)."
           }
         },
         "reconfigure": {
@@ -201,6 +203,12 @@
             "location_entity": "Ort",
             "charging_entity": "Ladestatus",
             "charge_points": "Ladepunkte"
+          },
+          "data_description": {
+            "soc_entity": "Batteriestand in %.",
+            "location_entity": "Device-Tracker oder Person des Fahrzeugs.",
+            "charging_entity": "Binärsensor oder Sensor, der das Laden anzeigt (an / charging).",
+            "charge_points": "Wo dieses Fahrzeug laden darf. Keine Auswahl bedeutet alle Ladepunkte, auch später hinzugefügte (z. B. eine neue Wallbox)."
           }
         }
       },

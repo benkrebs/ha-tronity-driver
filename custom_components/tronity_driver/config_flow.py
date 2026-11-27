@@ -24,6 +24,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    DateSelector,
     DeviceSelector,
     DeviceSelectorConfig,
     EntitySelector,
@@ -56,6 +57,7 @@ from .const import (
     CONF_BACKFILL_DAYS,
     CONF_CHARGE_POINTS,
     CONF_CHARGING_ENTITY,
+    CONF_CONTRACT_START,
     CONF_DEVIATION_KWH,
     CONF_DEVIATION_PERCENT,
     CONF_DEVICE_ID,
@@ -86,7 +88,7 @@ from .const import (
     SUBENTRY_CHARGE_POINT,
     SUBENTRY_VEHICLE,
 )
-from .data import TronityConfigEntry, charge_points, vehicle_mappings
+from .data import TronityConfigEntry, charge_points, contract_start, vehicle_mappings
 from .recorder_data import ENERGY_FACTORS
 
 ADVANCED = "advanced"
@@ -305,20 +307,30 @@ class TronityOptionsFlow(OptionsFlow):
             flat: dict[str, Any] = {}
             for values in user_input.values():
                 flat.update(values)
+            if not flat.get(CONF_CONTRACT_START):
+                flat.pop(CONF_CONTRACT_START, None)  # default: day of the first TRONITY charge
             return self.async_create_entry(data=flat)
         current = {**DEFAULT_OPTIONS, **self.config_entry.options}
-        schema = vol.Schema(
-            {
-                vol.Required(name): section(
-                    vol.Schema(
-                        {vol.Required(key, default=current[key]): OPTION_SELECTORS[key] for key in keys}
-                    ),
-                    {"collapsed": name == "detection"},
-                )
-                for name, keys in OPTION_SECTIONS.items()
-            }
-        )
-        return self.async_show_form(step_id="init", data_schema=schema)
+        sections: dict[Any, Any] = {}
+        for name, keys in OPTION_SECTIONS.items():
+            fields: dict[Any, Any] = {}
+            if name == "reconciliation":
+                fields[
+                    vol.Optional(CONF_CONTRACT_START, description={"suggested_value": self._contract_start()})
+                ] = DateSelector()
+            fields.update({vol.Required(key, default=current[key]): OPTION_SELECTORS[key] for key in keys})
+            sections[vol.Required(name)] = section(vol.Schema(fields), {"collapsed": name == "detection"})
+        return self.async_show_form(step_id="init", data_schema=vol.Schema(sections))
+
+    def _contract_start(self) -> str | None:
+        """Configured contract start, else the day of the first TRONITY charge."""
+        entry = self.config_entry
+        configured = entry.options.get(CONF_CONTRACT_START)
+        if configured:
+            return str(configured)
+        data = entry.runtime_data.coordinator.data if entry.state is ConfigEntryState.LOADED else None
+        start = contract_start(entry, data)
+        return start.date().isoformat() if start else None
 
 
 def _price_value(value: Any) -> float | None:
@@ -573,10 +585,8 @@ class VehicleSubentryFlow(ConfigSubentryFlow):
                 },
                 unique_id=vehicle.vin,
             )
-        suggested = {
-            CONF_CHARGE_POINTS: list(charge_points(entry)),
-            **self._suggest_entities(self._device_id),
-        }
+        # no pre-selection: an empty selection means every charge point, also ones added later
+        suggested = self._suggest_entities(self._device_id)
         return self.async_show_form(
             step_id="signals",
             data_schema=self.add_suggested_values_to_schema(

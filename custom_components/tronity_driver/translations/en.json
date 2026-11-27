@@ -86,12 +86,14 @@
           "reconciliation": {
             "name": "Reconciliation",
             "data": {
+              "contract_start": "Contract start",
               "deviation_percent": "Flag deviation above",
               "deviation_kwh": "… and at least",
               "tolerance": "Time tolerance",
               "tronity_wait": "Wait for TRONITY"
             },
             "data_description": {
+              "contract_start": "Reimbursement applies from this day on; charges and measured sessions before it are ignored. Leave empty: day of the first charge in TRONITY.",
               "deviation_percent": "A home charge is flagged if TRONITY and the measured energy differ by more than this…",
               "deviation_kwh": "…and by more than this amount of energy.",
               "tolerance": "Measured energy this long before/after a TRONITY charge still belongs to it.",
@@ -179,7 +181,7 @@
         },
         "signals": {
           "title": "Signals of {vehicle}",
-          "description": "These entities tell which vehicle charged at a charge point. Every signal is optional; with only one vehicle per charge point none is needed.",
+          "description": "State of charge and charging status show which vehicle charged at a charge point and reveal charges TRONITY is missing (also away from home). All signals are optional.",
           "data": {
             "soc_entity": "State of charge",
             "location_entity": "Location",
@@ -190,7 +192,7 @@
             "soc_entity": "Battery level in %.",
             "location_entity": "Device tracker or person of the vehicle.",
             "charging_entity": "Binary sensor or sensor that shows charging (on / charging).",
-            "charge_points": "Where this vehicle may charge. Nothing selected means all."
+            "charge_points": "Where this vehicle may charge. No selection means every charge point, including ones added later (e.g. a new wallbox)."
           }
         },
         "reconfigure": {
@@ -201,6 +203,12 @@
             "location_entity": "Location",
             "charging_entity": "Charging status",
             "charge_points": "Charge points"
+          },
+          "data_description": {
+            "soc_entity": "Battery level in %.",
+            "location_entity": "Device tracker or person of the vehicle.",
+            "charging_entity": "Binary sensor or sensor that shows charging (on / charging).",
+            "charge_points": "Where this vehicle may charge. No selection means every charge point, including ones added later (e.g. a new wallbox)."
           }
         }
       },

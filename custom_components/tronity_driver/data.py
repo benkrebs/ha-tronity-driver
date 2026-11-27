@@ -25,6 +25,7 @@ from .api import (
 )
 from .const import (
     CONF_CHARGE_POINTS,
+    CONF_CONTRACT_START,
     CONF_VEHICLE_ID,
     DEFAULT_OPTIONS,
     DOMAIN,
@@ -114,6 +115,17 @@ class TronityRuntimeData:
 def options(entry: ConfigEntry) -> dict[str, Any]:
     """Options with defaults."""
     return {**DEFAULT_OPTIONS, **entry.options}
+
+
+def contract_start(entry: ConfigEntry, data: TronityData | None) -> datetime | None:
+    """Start of the reimbursement contract: the option, else the day of the first TRONITY charge."""
+    configured = entry.options.get(CONF_CONTRACT_START)
+    if isinstance(configured, str) and (day := dt_util.parse_date(configured)) is not None:
+        return dt_util.start_of_local_day(day)
+    if data is None or not data.charges:
+        return None
+    first = min(charge.start for charge in data.charges.values())
+    return dt_util.start_of_local_day(dt_util.as_local(first).date())
 
 
 def charge_points(entry: ConfigEntry) -> dict[str, ConfigSubentry]:

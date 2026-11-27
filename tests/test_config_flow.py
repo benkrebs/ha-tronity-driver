@@ -174,6 +174,24 @@ async def test_options_flow(hass: HomeAssistant, config_entry: MockConfigEntry) 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert config_entry.options[CONF_DEVIATION_PERCENT] == 7
     assert config_entry.options["trigger_sync"] is False
+    assert "contract_start" not in config_entry.options  # default: first TRONITY charge
+
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
+            "polling": {"scan_interval": 15, "trigger_sync": False, "sync_interval": 120},
+            "reconciliation": {
+                "contract_start": "2026-10-15",
+                "deviation_percent": 7,
+                "deviation_kwh": 1.0,
+                "tolerance": 15,
+                "tronity_wait": 24,
+            },
+            "detection": {"min_power": 500, "max_gap": 30, "min_session_kwh": 1.0, "backfill_days": 90},
+        },
+    )
+    assert config_entry.options["contract_start"] == "2026-10-15"
 
 
 async def test_charge_point_subentry(hass: HomeAssistant, config_entry: MockConfigEntry) -> None:
@@ -281,7 +299,7 @@ async def test_vehicle_subentry(
     assert suggested[CONF_SOC_ENTITY] == "sensor.x3_battery"
     assert suggested[CONF_LOCATION_ENTITY] == "device_tracker.x3"
     assert suggested[CONF_CHARGING_ENTITY] == "binary_sensor.x3_charging"
-    assert suggested[CONF_CHARGE_POINTS] == ["cp1"]
+    assert CONF_CHARGE_POINTS not in suggested  # empty = every charge point, also future ones
 
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {**suggested})
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -290,6 +308,7 @@ async def test_vehicle_subentry(
     assert mapping.unique_id == VIN
     assert mapping.data[CONF_VIN] == VIN
     assert mapping.data[CONF_DEVICE_ID] == device.id
+    assert mapping.data[CONF_CHARGE_POINTS] == []
 
     # all vehicles mapped now
     result = await hass.config_entries.subentries.async_init(

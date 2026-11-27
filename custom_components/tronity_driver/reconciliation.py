@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timedelta
+from typing import Any
 
 from homeassistant.config_entries import ConfigSubentry
 from homeassistant.core import HomeAssistant
@@ -24,6 +25,7 @@ from .api.reconcile import (
     reconcile,
 )
 from .api.sessions import SessionSettings, detect_sessions
+from .api.vehicle import VehicleCharge, detect_vehicle_charges
 from .const import (
     CONF_BACKFILL_DAYS,
     CONF_CHARGING_ENTITY,
@@ -55,19 +57,25 @@ from .data import (
     TronityStore,
     allowed_charge_points,
     charge_points,
+    contract_start,
     options,
     vehicle_mappings,
 )
 from .events import async_emit_event, match_payload
 from .history import update_archive
+from .places import ha_zones, place_for_state
 from .recorder_data import (
     async_candidate_signals,
     async_meter_readings,
     async_power_samples,
     async_price,
+    async_tracker_at,
+    async_vehicle_series,
     energy_factor,
 )
 from .statistics import update_reconciliation_statistics, update_tronity_statistics
+
+VEHICLE_LOG_INTERVAL = timedelta(minutes=5)
 
 
 def _parse(value: object) -> datetime | None:
@@ -149,6 +157,18 @@ class ReconciliationCoordinator(DataUpdateCoordinator[ReconcileResult]):
             for raw in log.get("sessions", [])
         ]
         mappings = vehicle_mappings(entry)
+        not_before = contract_start(entry, tronity)
+        reported: dict[str, list[VehicleCharge]] = {}
+        for vehicle_id, mapping in mappings.items():
+            vehicle = tronity.vehicles.get(vehicle_id) if tronity else None
+            try:
+                await self._ingest_vehicle(
+                    vehicle_id, mapping, now, vehicle.battery_kwh if vehicle else None, not_before
+                )
+            except Exception:
+                LOGGER.exception("Reading the charging data of vehicle %s failed", mapping.title)
+            log = self.store.sessions.get("vehicles", {}).get(vehicle_id) or {}
+            reported[vehicle_id] = [VehicleCharge.from_dict(raw) for raw in log.get("charges", [])]
         vehicles = []
         charges: list[ChargeInput] = []
         if tronity is not None:
@@ -178,10 +198,12 @@ class ReconciliationCoordinator(DataUpdateCoordinator[ReconcileResult]):
             tz=dt_util.get_default_time_zone(),
             settings=self.settings,
             charge_point_locations=self._locations(),
+            reported_charges=reported,
+            not_before=not_before,
         )
         self._emit(result, now, first=self.data is None)
         if tronity is not None:
-            update_archive(self.store, tronity, result)
+            update_archive(self.store, tronity, result, reconciled=[v.vehicle_id for v in vehicles])
         if tronity is not None:
             update_reconciliation_statistics(self.hass, self.store, tronity, result, self.sessions, mappings)
         return result
@@ -254,14 +276,17 @@ class ReconciliationCoordinator(DataUpdateCoordinator[ReconcileResult]):
             vid: m for vid, m in vehicle_mappings(entry).items() if cp_id in allowed_charge_points(entry, m)
         }
         existing = self.store.charge_point_log(cp_id)
+        zone = subentry.data.get(CONF_ZONE) or "zone.home"
         if existing is not None:
             existing["title"] = subentry.title
+            existing["zone"] = zone
             existing.pop("archived_at", None)  # charge point was re-added
             if (location := self._zone_location(cp_id)) and existing.get("location") != location:
                 existing["location"] = location
                 self.store.save_sessions()
         log = existing or {
             "title": subentry.title,
+            "zone": zone,
             "location": self._zone_location(cp_id),
             "log_start": (now - self.backfill).isoformat(),
             "processed_until": (now - self.backfill).isoformat(),
@@ -331,6 +356,66 @@ class ReconciliationCoordinator(DataUpdateCoordinator[ReconcileResult]):
                 changed = True
         if changed or existing is None:
             self.store.set_charge_point_log(cp_id, log)
+
+    async def _ingest_vehicle(
+        self,
+        vehicle_id: str,
+        mapping: ConfigSubentry,
+        now: datetime,
+        battery_kwh: float | None,
+        not_before: datetime | None,
+    ) -> None:
+        """Append charges the vehicle reported (charging status / state of charge) to its log."""
+        charging_entity: str | None = mapping.data.get(CONF_CHARGING_ENTITY)
+        soc_entity: str | None = mapping.data.get(CONF_SOC_ENTITY)
+        logs: dict[str, Any] = self.store.sessions.setdefault("vehicles", {})
+        if not charging_entity and not soc_entity:
+            return
+        entities = [charging_entity, soc_entity]
+        log: dict[str, Any] | None = logs.get(vehicle_id)
+        if log is None or log.get("entities") != entities:
+            begin = now - self.backfill
+            if not_before is not None:
+                begin = max(begin, not_before)
+            log = {
+                "entities": entities,
+                "log_start": begin.isoformat(),
+                "processed_until": begin.isoformat(),
+                "charges": [],
+            }
+            logs[vehicle_id] = log
+            self.store.save_sessions()
+        processed = _parse(log["processed_until"]) or now
+        if now - processed < VEHICLE_LOG_INTERVAL:
+            return
+        charging, soc, states_start = await async_vehicle_series(
+            self.hass, charging_entity=charging_entity, soc_entity=soc_entity, start=processed, end=now
+        )
+        found: list[VehicleCharge] = []
+        older = [s for s in soc if s[0] < states_start]
+        if charging_entity and older:
+            # the charging status is gone there; the hourly state of charge still shows charges
+            found.extend(detect_vehicle_charges(soc=older, now=states_start, battery_kwh=battery_kwh).charges)
+            soc = [s for s in soc if s[0] >= states_start - timedelta(hours=1)]
+        detection = detect_vehicle_charges(charging=charging, soc=soc, now=now, battery_kwh=battery_kwh)
+        found.extend(detection.charges)
+        ends = [end for raw in log["charges"] if (end := _parse(raw["end"])) is not None]
+        known_end = max(ends, default=None)
+        zones = ha_zones(self.hass)
+        location_entity: str | None = mapping.data.get(CONF_LOCATION_ENTITY)
+        for detected in sorted(found, key=lambda c: c.start):
+            if known_end and detected.start < known_end:
+                continue
+            charge = detected
+            if location_entity:
+                state, lat, lon = await async_tracker_at(
+                    self.hass, location_entity, detected.start + timedelta(minutes=5)
+                )
+                charge = detected.with_place(place_for_state(zones, state, lat, lon), lat, lon)
+            log["charges"].append(charge.as_dict())
+            known_end = charge.end
+        log["processed_until"] = max(processed, detection.resume_at).isoformat()
+        self.store.save_sessions()
 
     def _emit(self, result: ReconcileResult, now: datetime, *, first: bool) -> None:
         """Fire events for new findings (silently mark old ones on the first run)."""

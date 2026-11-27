@@ -98,7 +98,7 @@ async def _get_reconciliation(call: ServiceCall) -> ServiceResponse:
     data = entry.runtime_data.coordinator.data
     result = entry.runtime_data.reconciliation.data
     if result is None:
-        return {"charges": [], "not_reimbursed": [], "sessions": [], "months": {}}
+        return {"charges": [], "not_reimbursed": [], "vehicle_charges": [], "sessions": [], "months": {}}
     start, end = _range(call)
     vin = call.data.get(ATTR_VIN)
     vehicle_ids = {v.id for v in data.vehicles.values() if vin is None or v.vin == vin}
@@ -117,6 +117,11 @@ async def _get_reconciliation(call: ServiceCall) -> ServiceResponse:
         tag(match_payload(u), u.vehicle_id)
         for u in result.unreimbursed
         if u.vehicle_id in vehicle_ids and _inside(u.start, start, end)
+    ]
+    reported = [
+        tag(jsonable(asdict(v)), v.vehicle_id)
+        for v in result.vehicle_charges
+        if v.vehicle_id in vehicle_ids and _inside(v.start, start, end)
     ]
     sessions = [
         tag(jsonable(asdict(s)), s.vehicle_id)
@@ -137,6 +142,7 @@ async def _get_reconciliation(call: ServiceCall) -> ServiceResponse:
     response: dict[str, Any] = {
         "charges": charges,
         "not_reimbursed": unreimbursed,
+        "vehicle_charges": reported,
         "sessions": sessions,
         "months": months,
     }

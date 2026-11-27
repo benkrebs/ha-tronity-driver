@@ -17,6 +17,7 @@ from typing import Any
 
 from .models import Card, Charge
 from .sessions import MeterSession
+from .vehicle import VehicleCharge
 
 
 class ChargeStatus(StrEnum):
@@ -33,6 +34,19 @@ class UnreimbursedStatus(StrEnum):
 
     WAITING = "waiting"
     NOT_REIMBURSED = "not_reimbursed"
+
+
+class VehicleChargeStatus(StrEnum):
+    """Status of a charge the vehicle reported, compared with TRONITY."""
+
+    MATCHED = "matched"
+    """TRONITY has a charge of the vehicle at that time."""
+    MEASURED = "measured"
+    """Measured at a charge point and already listed as unreimbursed energy."""
+    MISSING = "missing"
+    """TRONITY has no charge at that time."""
+    WAITING = "waiting"
+    """TRONITY cannot have it yet (not synchronised or still within the waiting time)."""
 
 
 class HomeChargingState(StrEnum):
@@ -246,6 +260,34 @@ class UnreimbursedEnergy:
 
 
 @dataclass(slots=True)
+class VehicleChargeMatch:
+    """A charge reported by the vehicle and what TRONITY and the meters know about it."""
+
+    vehicle_id: str
+    start: datetime
+    end: datetime
+    source: str
+    status: VehicleChargeStatus
+    soc_start: float | None = None
+    soc_end: float | None = None
+    kwh: float | None = None
+    """Estimated energy into the battery."""
+    place: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    tronity_charge_id: str | None = None
+    session_id: str | None = None
+    """Overlapping measured session of the vehicle."""
+    charge_point_id: str | None = None
+    measured_kwh: float | None = None
+
+    @property
+    def id(self) -> str:
+        """Unique id."""
+        return f"{self.vehicle_id}:{self.start.isoformat()}"
+
+
+@dataclass(slots=True)
 class SessionAssignment:
     """Which vehicle a session was attributed to."""
 
@@ -280,6 +322,9 @@ class VehicleMonth:
     not_reimbursed_kwh: float = 0.0
     not_reimbursed_cost: float = 0.0
     waiting_count: int = 0
+    tronity_missing_count: int = 0
+    """Charges the vehicle reported that are missing in TRONITY."""
+    tronity_missing_kwh: float = 0.0
     measured_sessions: int = 0
     measured_kwh: float = 0.0
     actual_cost: float | None = None
@@ -306,6 +351,7 @@ class ReconcileResult:
     charges: list[ChargeMatch] = field(default_factory=list)
     unreimbursed: list[UnreimbursedEnergy] = field(default_factory=list)
     sessions: list[SessionAssignment] = field(default_factory=list)
+    vehicle_charges: list[VehicleChargeMatch] = field(default_factory=list)
     vehicle_months: dict[str, dict[str, VehicleMonth]] = field(default_factory=dict)
     charge_point_months: dict[str, dict[str, ChargePointMonth]] = field(default_factory=dict)
 
@@ -485,15 +531,22 @@ def reconcile(
     tz: tzinfo,
     settings: ReconcileSettings | None = None,
     charge_point_locations: Mapping[str, tuple[float, float, float]] | None = None,
+    reported_charges: Mapping[str, Sequence[VehicleCharge]] | None = None,
+    not_before: datetime | None = None,
 ) -> ReconcileResult:
     """Reconcile home charges of ``vehicles`` against measured ``sessions``.
 
     ``charge_point_locations`` maps charge points to ``(latitude, longitude, radius_m)`` so TRONITY charges
-    can be placed at (or away from) a charge point.
+    can be placed at (or away from) a charge point. ``reported_charges`` are charges the vehicles reported
+    themselves (per vehicle id); those without a TRONITY charge are reported as missing. Everything that
+    started before ``not_before`` (e.g. the start of the reimbursement contract) is ignored.
     """
     settings = settings or ReconcileSettings()
     result = ReconcileResult()
     configs = {v.vehicle_id: v for v in vehicles}
+    if not_before is not None:
+        charges = [c for c in charges if c.start >= not_before]
+        sessions = [s for s in sessions if s.start >= not_before]
 
     charges_by_vehicle: dict[str, list[ChargeInput]] = defaultdict(list)
     for charge in charges:
@@ -659,8 +712,77 @@ def reconcile(
                 )
             )
 
+    # 4. charges the vehicles reported themselves
+    unreimbursed_by_vehicle: dict[str, list[UnreimbursedEnergy]] = defaultdict(list)
+    for item in result.unreimbursed:
+        unreimbursed_by_vehicle[item.vehicle_id].append(item)
+    for vehicle_id, reported in (reported_charges or {}).items():
+        if vehicle_id not in configs:
+            continue
+        for vcharge in sorted(reported, key=lambda c: c.start):
+            if not_before is not None and vcharge.start < not_before:
+                continue
+            result.vehicle_charges.append(
+                _match_vehicle_charge(
+                    vcharge,
+                    configs[vehicle_id],
+                    charges_by_vehicle.get(vehicle_id, []),
+                    assigned.get(vehicle_id, []),
+                    unreimbursed_by_vehicle.get(vehicle_id, []),
+                    now,
+                    settings,
+                )
+            )
+
     _aggregate(result, tz)
     return result
+
+
+def _match_vehicle_charge(
+    vcharge: VehicleCharge,
+    config: VehicleConfig,
+    tronity: Sequence[ChargeInput],
+    sessions: Sequence[LoggedSession],
+    unreimbursed: Sequence[UnreimbursedEnergy],
+    now: datetime,
+    settings: ReconcileSettings,
+) -> VehicleChargeMatch:
+    low, high = vcharge.start - settings.tolerance, vcharge.end + settings.tolerance
+    match = VehicleChargeMatch(
+        vehicle_id=config.vehicle_id,
+        start=vcharge.start,
+        end=vcharge.end,
+        source=vcharge.source,
+        status=VehicleChargeStatus.MISSING,
+        soc_start=vcharge.soc_start,
+        soc_end=vcharge.soc_end,
+        kwh=vcharge.kwh,
+        place=vcharge.place,
+        latitude=vcharge.latitude,
+        longitude=vcharge.longitude,
+    )
+    overlapping = [s for s in sessions if _overlap(low, high, s.start, s.end) > 0]
+    if overlapping:
+        best = max(overlapping, key=lambda s: _overlap(low, high, s.start, s.end))
+        match.session_id = best.id
+        match.charge_point_id = best.charge_point_id
+        match.measured_kwh = sum(s.kwh for s in overlapping)
+    candidates = [c for c in tronity if _overlap(low, high, c.start, c.end) > 0]
+    if candidates:
+        best_charge = max(candidates, key=lambda c: _overlap(low, high, c.start, c.end))
+        match.status = VehicleChargeStatus.MATCHED
+        match.tronity_charge_id = best_charge.id
+        return match
+    open_item = next((u for u in unreimbursed if _overlap(low, high, u.start, u.end) > 0), None)
+    if open_item is not None:
+        match.status = VehicleChargeStatus.MEASURED
+        match.session_id = open_item.session_id
+        match.charge_point_id = open_item.charge_point_id
+        return match
+    pending = config.synced_until is not None and vcharge.end > config.synced_until
+    if pending or now < vcharge.end + settings.tronity_wait:
+        match.status = VehicleChargeStatus.WAITING
+    return match
 
 
 def _aggregate(result: ReconcileResult, tz: tzinfo) -> None:
@@ -693,6 +815,12 @@ def _aggregate(result: ReconcileResult, tz: tzinfo) -> None:
         summary.not_reimbursed_count += 1
         summary.not_reimbursed_kwh += item.kwh
         summary.not_reimbursed_cost += item.cost or 0.0
+    for vcharge in result.vehicle_charges:
+        if vcharge.status is not VehicleChargeStatus.MISSING:
+            continue
+        summary = vmonth(vcharge.vehicle_id, vcharge.start)
+        summary.tronity_missing_count += 1
+        summary.tronity_missing_kwh += vcharge.kwh or 0.0
     for session in result.sessions:
         if session.vehicle_id is None:
             continue

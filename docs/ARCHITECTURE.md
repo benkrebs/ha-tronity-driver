@@ -114,6 +114,18 @@ Reine Funktionen auf serialisierbaren Dataclasses:
 * Fenster: `[start − tol, end + tol]`, zu benachbarten Ladungen desselben Fahrzeugs in der Mitte geteilt.
   `energy_between(session, a, b)` interpoliert das Profil linear.
 * Status/Schwellen gemäß SPEC R4–R6; Monatsaggregate je Fahrzeug (`month`, `previous_month`) und Ladepunkt.
+* `not_before` (Vertragsstart): Ladungen und Sessions davor werden ignoriert.
+* `reported_charges` (je Fahrzeug, aus `vehicle.py`): vom Fahrzeug selbst gemeldete Ladungen (Ladestatus/SoC)
+  werden gegen alle TRONITY-Ladungen des Fahrzeugs geprüft → `VehicleChargeMatch` mit Status `matched`,
+  `measured` (schon als nicht erstattete Session gelistet), `missing` oder `waiting`.
+
+### 3.5 Fahrzeug-Ladungen (`vehicle.py`)
+
+`detect_vehicle_charges(charging, soc, now, battery_kwh)`: Ladeintervalle aus dem Ladestatus (Pausen ≤ 30 min
+zusammengefasst; ohne SoC-Anstieg verworfen), sonst Abschnitte steigenden Ladezustands (≥ 2 Prozentpunkte).
+Energie ≈ ΔSoC × Akkukapazität. Die Integration liest die Daten inkrementell aus dem Recorder (SoC vor der
+Recorder-Aufbewahrung aus Stundenstatistiken), ergänzt den Ort über den Tracker und speichert sie dauerhaft im
+Session-Store (`vehicles`).
 
 ## 4. Integration
 

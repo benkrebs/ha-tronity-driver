@@ -262,6 +262,72 @@ async def async_price(
     return time_weighted_mean(series, start, end) or numeric_at(series, end)
 
 
+async def async_vehicle_series(
+    hass: HomeAssistant,
+    *,
+    charging_entity: str | None,
+    soc_entity: str | None,
+    start: datetime,
+    end: datetime,
+) -> tuple[list[tuple[datetime, bool | None]], list[tuple[datetime, float]], datetime]:
+    """Charging status and state of charge of a vehicle.
+
+    Returns ``(charging, soc, states_start)``: the charging status only exists as raw states (from
+    ``states_start`` on); the state of charge comes from hourly statistics before that.
+    """
+    states_start = _states_start(hass, start)
+    charging: list[tuple[datetime, bool | None]] = []
+    if charging_entity:
+        for ts, raw in await async_state_series(hass, charging_entity, states_start, end):
+            charging.append((ts, None if raw in ("unknown", "unavailable") else is_charging(raw)))
+    soc: list[tuple[datetime, float]] = []
+    if soc_entity:
+        if start < states_start:
+
+            def _stats() -> list[tuple[datetime, float]]:
+                rows = statistics_during_period(
+                    hass, start, states_start, {soc_entity}, "hour", None, {"mean"}
+                ).get(soc_entity, [])
+                return [
+                    (dt_util.utc_from_timestamp(row["start"]) + timedelta(minutes=30), float(mean))
+                    for row in rows
+                    if (mean := row.get("mean")) is not None
+                ]
+
+            soc.extend(await get_instance(hass).async_add_executor_job(_stats))
+        for ts, raw in await async_state_series(hass, soc_entity, states_start, end):
+            if (value := _float(raw)) is not None:
+                soc.append((ts, value))
+    return charging, soc, states_start
+
+
+async def async_tracker_at(
+    hass: HomeAssistant, entity_id: str, when: datetime
+) -> tuple[str | None, float | None, float | None]:
+    """State and coordinates of a tracker/person at ``when`` (``None`` if no longer recorded)."""
+
+    def _fetch() -> list[State]:
+        return history.state_changes_during_period(
+            hass,
+            when,
+            when + timedelta(seconds=1),
+            entity_id,
+            no_attributes=False,
+            include_start_time_state=True,
+        ).get(entity_id.lower(), [])
+
+    states = await get_instance(hass).async_add_executor_job(_fetch)
+    if not states or states[0].state in ("unknown", "unavailable"):
+        return None, None, None
+    state = states[0]
+    lat, lon = state.attributes.get(ATTR_LATITUDE), state.attributes.get(ATTR_LONGITUDE)
+    return (
+        state.state,
+        float(lat) if lat is not None else None,
+        float(lon) if lon is not None else None,
+    )
+
+
 def current_signals(
     hass: HomeAssistant,
     *,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -12,6 +12,7 @@ from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.tronity_driver.const import DOMAIN
+from custom_components.tronity_driver.history import archive
 
 from .conftest import ENERGY_ENTITY, VIN, charge_point_subentry, vehicle_subentry
 
@@ -171,3 +172,140 @@ async def test_replacing_charge_point_keeps_history(
     dashboard = await _dashboard(hass_ws_client, hass, vin=VIN)
     assert dashboard["current_month"]["measured_kwh"] == pytest.approx(58.5, abs=0.01)
     assert dashboard["state"] == "deviation"
+
+
+def _ts(iso: str) -> Any:
+    from homeassistant.util import dt as dt_util
+
+    return dt_util.parse_datetime(iso)
+
+
+VEHICLE_SIGNALS = vehicle_subentry(
+    charging_entity="binary_sensor.x3_charging", soc_entity="sensor.x3_soc", charge_points=["cp1"]
+)
+
+
+@pytest.fixture
+def vehicle_data() -> Any:
+    """The X3 reports three charges itself: at home (measured), at work (TRONITY has it), elsewhere."""
+    charging = [
+        (_ts("2026-11-01T00:00:00+00:00"), False),
+        (_ts("2026-11-15T10:00:00+00:00"), True),  # public charger, missing in TRONITY
+        (_ts("2026-11-15T12:00:00+00:00"), False),
+        (_ts("2026-11-18T06:20:00+00:00"), True),  # at work, TRONITY has it
+        (_ts("2026-11-18T17:30:00+00:00"), False),
+        (_ts("2026-11-19T18:00:00+00:00"), True),  # at home, measured, TRONITY missing
+        (_ts("2026-11-19T21:00:00+00:00"), False),
+    ]
+    soc = [
+        (_ts("2026-11-01T00:00:00+00:00"), 20.0),
+        (_ts("2026-11-15T12:10:00+00:00"), 60.0),
+        (_ts("2026-11-18T05:00:00+00:00"), 10.0),
+        (_ts("2026-11-18T17:40:00+00:00"), 95.0),
+        (_ts("2026-11-19T17:00:00+00:00"), 50.0),
+        (_ts("2026-11-19T21:10:00+00:00"), 80.0),
+    ]
+
+    async def fake_series(hass: Any, *, charging_entity: Any, soc_entity: Any, start: Any, end: Any):
+        return (
+            [c for c in charging if c[0] >= start or c is charging[0]],
+            [s for s in soc if s[0] >= start or s is soc[0]],
+            start,
+        )
+
+    async def fake_tracker(hass: Any, entity_id: str, when: Any):
+        if when.day == 15:
+            return "not_home", 48.5, 11.0
+        if when.day == 18:
+            return "Arbeit", 48.2, 11.57
+        return "home", None, None
+
+    with (
+        patch("custom_components.tronity_driver.reconciliation.async_vehicle_series", fake_series),
+        patch("custom_components.tronity_driver.reconciliation.async_tracker_at", fake_tracker),
+    ):
+        yield
+
+
+@pytest.mark.parametrize("subentries", [[charge_point_subentry(), VEHICLE_SIGNALS]])
+async def test_vehicle_reported_charges(
+    hass: HomeAssistant,
+    frozen: Any,
+    meter: None,
+    vehicle_data: None,
+    patch_client: MagicMock,
+    config_entry: MockConfigEntry,
+    hass_ws_client: Any,
+) -> None:
+    hass.states.async_set(
+        "zone.work", "0", {"latitude": 48.2, "longitude": 11.57, "radius": 300, "friendly_name": "Arbeit"}
+    )
+    await _setup(hass, config_entry)
+    # the vehicle may use every charge point – also a wallbox added later
+    mapping = config_entry.subentries["veh1"]
+    assert mapping.data["charge_points"] == []
+
+    data = await _dashboard(hass_ws_client, hass, vin=VIN, months=0, charges=5000)
+    assert data["contract_start"] == "2026-10-01"
+    assert data["vehicle_detection"]["enabled"] is True
+    assert data["vehicle_detection"]["matched"] == 1
+    reported = data["vehicle_charges"]
+    assert [(r["start"][:10], r["status"], r["place"]) for r in reported] == [("2026-11-15", "missing", None)]
+    assert reported[0]["kwh"] == pytest.approx(0.4 * 19.7, abs=0.01)
+    assert data["current_month"]["tronity_missing_count"] == 1
+    # the measured home session TRONITY missed stays an unreimbursed item at the charge point
+    assert data["not_reimbursed"][0]["charge_point"] == "cp1"
+    assert data["not_reimbursed"][0]["place"] == "home"
+    assert data["not_reimbursed"][0]["power_kw"] == pytest.approx(2.0)
+    assert data["charge_points"] == [{"id": "cp1", "title": "Wallbox", "place": "home", "archived": False}]
+    home = next(c for c in data["charges"] if c["start"].startswith("2026-11-24T18"))
+    assert home["charge_point"] == "cp1"
+    assert home["measured_kw"] == pytest.approx(2.0)
+    assert home["power_kw"] == pytest.approx(2.0)
+    assert home["power_source"] == "meter"
+    work = next(c for c in data["charges"] if c["start"].startswith("2026-11-26T09"))
+    assert (work["power_kw"], work["power_source"]) == (7.0, "tronity")
+
+
+@pytest.mark.parametrize("subentries", BOTH)
+async def test_contract_start_and_stale_archive(
+    hass: HomeAssistant,
+    frozen: Any,
+    meter: None,
+    patch_client: MagicMock,
+    config_entry: MockConfigEntry,
+    hass_ws_client: Any,
+    hass_storage: dict[str, Any],
+) -> None:
+    # an older version attributed sessions of another car to the X3 in September
+    hass_storage[f"{DOMAIN}.{config_entry.entry_id}"] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": f"{DOMAIN}.{config_entry.entry_id}",
+        "data": {
+            "archive": {
+                "months": {VIN: {"2026-09": {"month": "2026-09", "not_reimbursed_kwh": 27.5}}},
+                "unreimbursed": {"cp1:old": {"vin": VIN, "start": "2026-09-28T18:00:00+00:00", "kwh": 27.5}},
+            }
+        },
+    }
+    await _setup(hass, config_entry)
+    data = await _dashboard(hass_ws_client, hass, vin=VIN, months=0, charges=5000)
+    assert data["months"][0]["month"] == "2026-10"
+    assert sum(m["not_reimbursed_kwh"] or 0 for m in data["months"]) == pytest.approx(6.0)
+    stored = archive(config_entry.runtime_data.store)
+    assert "2026-09" not in stored["months"][VIN]
+    assert "cp1:old" not in stored["unreimbursed"]
+
+    # contract from 20 November on: the session of the 19th and earlier charges are ignored
+    hass.config_entries.async_update_entry(
+        config_entry, options={**config_entry.options, "contract_start": "2026-11-20"}
+    )
+    await hass.async_block_till_done(wait_background_tasks=True)
+    data = await _dashboard(hass_ws_client, hass, vin=VIN, months=0, charges=5000)
+    assert data["contract_start"] == "2026-11-20"
+    assert [m["month"] for m in data["months"]] == ["2026-11"]
+    assert data["not_reimbursed"] == []
+    assert data["current_month"]["not_reimbursed_kwh"] in (None, 0)
+    assert min(c["start"] for c in data["charges"]) >= "2026-11-19T23:00"
+    assert data["current_month"]["home_charges"] == 3

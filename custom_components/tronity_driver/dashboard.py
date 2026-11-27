@@ -13,17 +13,19 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .api import ChargeCategory
-from .api.reconcile import GEOCODING_SLACK_M, distance_m
-from .const import CONF_DEVIATION_PERCENT, DOMAIN
+from .const import CONF_DEVIATION_PERCENT, CONF_ZONE, DOMAIN
 from .data import (
     TronityConfigEntry,
     allowed_charge_points,
+    charge_points,
+    contract_start,
     month_key,
     month_start,
     options,
     vehicle_mappings,
 )
 from .history import archive
+from .places import ha_zones, place_of, zone_place
 
 WS_DASHBOARD = f"{DOMAIN}/dashboard"
 WS_REFRESH = f"{DOMAIN}/refresh"
@@ -76,37 +78,43 @@ def vehicle_list(hass: HomeAssistant) -> list[dict[str, Any]]:
     ]
 
 
-def ha_zones(hass: HomeAssistant) -> list[dict[str, Any]]:
-    """Zones of Home Assistant (home first), used to place charges."""
-    zones = []
-    for state in hass.states.async_all("zone"):
-        lat, lon = state.attributes.get("latitude"), state.attributes.get("longitude")
-        if lat is None or lon is None or state.attributes.get("passive"):
-            continue
-        zones.append(
-            {
-                "id": "home" if state.entity_id == "zone.home" else state.entity_id.split(".", 1)[1],
-                "name": state.name,
-                "icon": state.attributes.get("icon")
-                or ("mdi:home" if state.entity_id == "zone.home" else None),
-                "latitude": float(lat),
-                "longitude": float(lon),
-                "radius": float(state.attributes.get("radius", 100)),
-            }
-        )
-    return sorted(zones, key=lambda z: (z["id"] != "home", z["name"]))
+def _charge_points(entry: TronityConfigEntry) -> dict[str, dict[str, Any]]:
+    """Charge points by id, including replaced ones (they keep their sessions)."""
+    result: dict[str, dict[str, Any]] = {}
+    for cp_id, log in entry.runtime_data.store.sessions.get("charge_points", {}).items():
+        result[cp_id] = {
+            "id": cp_id,
+            "title": log.get("title") or cp_id,
+            "place": zone_place(log.get("zone")),
+            "archived": bool(log.get("archived_at")),
+        }
+    for cp_id, subentry in charge_points(entry).items():
+        result[cp_id] = {
+            "id": cp_id,
+            "title": subentry.title,
+            "place": zone_place(subentry.data.get(CONF_ZONE)),
+            "archived": False,
+        }
+    return result
 
 
-def place_of(zones: list[dict[str, Any]], latitude: float | None, longitude: float | None) -> str | None:
-    """Smallest zone containing a position (TRONITY geocoding gets some slack)."""
-    if latitude is None or longitude is None:
+def _cp_of(session_id: str | None) -> str | None:
+    """Charge point id of a logged session id (``<charge point>:<start>``)."""
+    return session_id.split(":", 1)[0] if session_id else None
+
+
+def _power(kwh: float | None, hours: float | None) -> float | None:
+    """Average power in kW (``None`` for implausible durations)."""
+    if not kwh or not hours or hours < 0.05:
         return None
-    inside = [
-        z
-        for z in zones
-        if distance_m(z["latitude"], z["longitude"], latitude, longitude) <= z["radius"] + GEOCODING_SLACK_M
-    ]
-    return min(inside, key=lambda z: z["radius"])["id"] if inside else None
+    return kwh / hours
+
+
+def _hours_between(start: str | None, end: str | None) -> float | None:
+    begin, finish = dt_util.parse_datetime(start or ""), dt_util.parse_datetime(end or "")
+    if begin is None or finish is None:
+        return None
+    return (finish - begin).total_seconds() / 3600
 
 
 def build_dashboard(
@@ -119,13 +127,22 @@ def build_dashboard(
     if vehicle is None:
         raise KeyError(vin)
     now = dt_util.utcnow()
+    since = contract_start(entry, data)
+    since_key = month_key(since) if since else None
     store_archive = archive(runtime.store)
-    recon_months: dict[str, dict[str, Any]] = store_archive["months"].get(vin, {})
+    recon_months: dict[str, dict[str, Any]] = {
+        key: row
+        for key, row in store_archive["months"].get(vin, {}).items()
+        if since_key is None or key >= since_key
+    }
     recon_charges: dict[str, dict[str, Any]] = store_archive["charges"]
+    cps = _charge_points(entry)
+    logged = {s.id: s for s in runtime.reconciliation.sessions}
 
-    # TRONITY figures per month, from the (never pruned) charge cache
+    # TRONITY figures per month, from the (never pruned) charge cache; charges before the contract
+    # start do not count
     tronity: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
-    vehicle_charges = data.charges_of(vehicle.id)
+    vehicle_charges = [c for c in data.charges_of(vehicle.id) if since is None or c.start >= since]
     for charge in vehicle_charges:
         bucket = tronity[month_key(charge.start)]
         bucket["charges"] += 1
@@ -191,15 +208,18 @@ def build_dashboard(
             "not_reimbursed_count": r.get("not_reimbursed_count"),
             "not_reimbursed_kwh": _r(r.get("not_reimbursed_kwh")),
             "not_reimbursed_cost": _r(r.get("not_reimbursed_cost"), 2),
+            "tronity_missing_count": r.get("tronity_missing_count"),
+            "tronity_missing_kwh": _r(r.get("tronity_missing_kwh")),
             "actual_cost": _r(r.get("actual_cost"), 2),
             "balance": _r(r.get("balance"), 2),
             "status_counts": r.get("status_counts") or {},
         }
 
     current = month_key(now)
-    if months <= 0:  # all months since the first charge
-        first = keys_all[0] if (keys_all := sorted({*tronity, *recon_months})) else current
-        months = (int(current[:4]) - int(first[:4])) * 12 + int(current[5:]) - int(first[5:]) + 1
+    if months <= 0:  # all months since the first charge (or the contract start)
+        keys_all = sorted({*tronity, *recon_months, *([since_key] if since_key else [])})
+        first = keys_all[0] if keys_all else current
+        months = max(1, (int(current[:4]) - int(first[:4])) * 12 + int(current[5:]) - int(first[5:]) + 1)
     first_shown = month_key(month_start(now, -(months - 1)))
     keys = sorted({*tronity, *recon_months, current})
     by_key = {k: month_row(k) for k in keys if k >= first_shown}
@@ -231,17 +251,23 @@ def build_dashboard(
         else None,
         "not_reimbursed_kwh": _r(r_sum("not_reimbursed_kwh")),
         "not_reimbursed_cost": _r(r_sum("not_reimbursed_cost"), 2),
-        "since": keys[0] if keys else current,
+        "since": since_key or (keys[0] if keys else current),
     }
 
     zones = ha_zones(hass)
     recent = []
-    for charge in reversed(vehicle_charges[-charges:]):
+    for charge in reversed(vehicle_charges[-charges:] if charges else []):
         match = recon_charges.get(charge.id, {})
         category = data.category(charge)
         place = place_of(zones, charge.latitude, charge.longitude)
         if place is None and category is ChargeCategory.HOME:
             place = "home"
+        sessions = [logged[sid] for sid in match.get("session_ids") or [] if sid in logged]
+        hours = charge.duration.total_seconds() / 3600
+        measured_kw = _power(
+            sum(s.kwh for s in sessions), sum(s.session.duration.total_seconds() for s in sessions) / 3600
+        )
+        tronity_kw = charge.avg_kw if charge.avg_kw else _power(charge.kwh or charge.energy_kwh, hours)
         recent.append(
             {
                 "place": place,
@@ -250,13 +276,21 @@ def build_dashboard(
                 "id": charge.id,
                 "start": charge.start.isoformat(),
                 "end": charge.end.isoformat(),
-                "category": data.category(charge).value,
+                "category": category.value,
                 "location": str(charge.address) if charge.address else None,
                 "soc_start": charge.start_level,
                 "soc_end": charge.end_level,
                 "kwh": _r(charge.energy_kwh),
                 "battery_kwh": _r(charge.kwh),
                 "cost": _r(charge.cost, 2),
+                "ac": charge.ac,
+                "duration_h": _r(hours, 2),
+                "avg_kw": _r(charge.avg_kw, 2),
+                "max_kw": _r(charge.max_kw, 2),
+                "measured_kw": _r(measured_kw, 2),
+                "power_kw": _r(measured_kw or tronity_kw, 2),
+                "power_source": "meter" if measured_kw else ("tronity" if tronity_kw else None),
+                "charge_point": _cp_of(match["session_ids"][0]) if match.get("session_ids") else None,
                 "status": match.get("status"),
                 "measured_kwh": match.get("ha_kwh"),
                 "deviation_kwh": match.get("delta_kwh"),
@@ -265,16 +299,45 @@ def build_dashboard(
             }
         )
 
+    synced = vehicle.last_sync_at.isoformat() if vehicle.last_sync_at else None
+    since_iso = since.isoformat() if since else ""
     unreimbursed = sorted(
-        (dict(u) for u in store_archive["unreimbursed"].values() if u.get("vin") == vin),
+        (
+            dict(u)
+            for u in store_archive["unreimbursed"].values()
+            if u.get("vin") == vin and u.get("start", "") >= since_iso
+        ),
         key=lambda u: u.get("start", ""),
         reverse=True,
     )[:500]
     for item in unreimbursed:
         # sessions after TRONITY's last sync with the manufacturer cannot be in TRONITY yet
-        item["tronity_pending"] = bool(
-            vehicle.last_sync_at and item.get("end", "") > vehicle.last_sync_at.isoformat()
-        )
+        item["tronity_pending"] = bool(synced and item.get("end", "") > synced)
+        cp = cps.get(item.get("charge_point_id") or "")
+        item["charge_point"] = item.get("charge_point_id")
+        item["place"] = cp["place"] if cp else "home"
+        item["power_kw"] = _r(_power(item.get("kwh"), _hours_between(item.get("start"), item.get("end"))), 2)
+
+    # charges the vehicle reported (HA) that TRONITY does not have
+    reported_all = [
+        r
+        for r in store_archive["vehicle_charges"].values()
+        if r.get("vin") == vin and r.get("start", "") >= since_iso
+    ]
+    reported = []
+    for raw in sorted(reported_all, key=lambda r: r.get("start", ""), reverse=True):
+        if raw.get("status") not in ("missing", "waiting"):
+            continue
+        item = dict(raw)
+        if item.get("place") is None:
+            item["place"] = place_of(zones, item.get("latitude"), item.get("longitude"))
+        item["charge_point"] = item.get("charge_point_id")
+        item["tronity_pending"] = bool(synced and item.get("end", "") > synced)
+        item["power_kw"] = _r(_power(item.get("kwh"), _hours_between(item.get("start"), item.get("end"))), 2)
+        reported.append(item)
+        if len(reported) >= 500:
+            break
+    vehicle_log = runtime.store.sessions.get("vehicles", {}).get(vehicle.id) or {}
 
     # live state
     live: dict[str, Any] = {"charging": False}
@@ -298,13 +361,14 @@ def build_dashboard(
             "model": vehicle.model,
             "fleet": vehicle.fleet_name,
             "battery_kwh": vehicle.battery_kwh,
-            "last_sync": vehicle.last_sync_at.isoformat() if vehicle.last_sync_at else None,
+            "last_sync": synced,
             "in_portal": vehicle.id not in data.retired,
             "reconciled": mapped,
         },
         "currency": data.user.currency,
         "deviation_threshold": float(options(entry)[CONF_DEVIATION_PERCENT]),
         "tariff": card.price_per_kwh(True) if card else None,
+        "contract_start": since.date().isoformat() if since else None,
         "state": "charging" if live["charging"] else (state.value if state else None),
         "live": live,
         "current_month": month_row(current),
@@ -313,8 +377,15 @@ def build_dashboard(
         "totals": totals,
         "charges": recent,
         "not_reimbursed": unreimbursed,
+        "vehicle_charges": reported,
+        "vehicle_detection": {
+            "enabled": bool(vehicle_log),
+            "since": vehicle_log.get("log_start"),
+            "matched": sum(1 for r in reported_all if r.get("status") == "matched"),
+        },
+        "charge_points": [cp for cp in cps.values() if not mapped or cp["id"] in own_cps or cp["archived"]],
         "zones": [{"id": z["id"], "name": z["name"], "icon": z["icon"]} for z in zones],
-        "tronity_synced_until": vehicle.last_sync_at.isoformat() if vehicle.last_sync_at else None,
+        "tronity_synced_until": synced,
         "updated": data.fetched_at.isoformat(),
     }
 

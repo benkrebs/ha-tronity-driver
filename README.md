@@ -6,9 +6,12 @@ into Home Assistant and **reconciles the reimbursed home charges against the ene
 - Every TRONITY vehicle becomes a device: last charge (energy, cost, place, category), monthly/yearly energy and
   refund, home charging rate, odometer, a calendar with all charges, and an event entity for new charges.
 - Add any number of **charge points** (Shelly plug, wallbox, sub-meter …) and **map vehicles** to their Home
-  Assistant entities (state of charge, location, charging status). Several vehicles can share a charge point.
+  Assistant entities (state of charge, location, charging status). Several vehicles can share a charge point,
+  and a vehicle can use several charge points (e.g. Shelly and wallbox side by side).
 - Per home charge: measured vs. billed energy, deviation in %, kWh and money, and a configurable "conspicuous"
   threshold (sliders). Measured home charging that TRONITY did not reimburse is detected as well.
+- **Charges TRONITY is missing:** charges the vehicle itself reported in Home Assistant (charging status / state
+  of charge) – at home or anywhere else – without a TRONITY charge at that time are listed as errors.
 - Long-term statistics back-dated to when charging happened (Energy dashboard ready).
 
 > Uses the portal's internal API (not officially documented). The integration only reads your own data and polls
@@ -30,15 +33,18 @@ into Home Assistant and **reconciles the reimbursed home charges against the ene
 1. **Account** – email, password and portal URL of the TRONITY Driver portal.
 2. **Charge point** (button *Add charge point* on the integration page) – the cumulative energy sensor
    (kWh) that measures home charging; optionally a power sensor (exact session boundaries), the zone, and an
-   electricity price (entity or fixed) for the actual cost. Replacing a Shelly by a wallbox later? Add a new
-   charge point.
+   electricity price (entity or fixed) for the actual cost. Add as many as you have (Shelly now, wallbox
+   later); a removed charge point keeps its history.
 3. **Vehicle mapping** (button *Map vehicle*) – pick the TRONITY vehicle; the matching Home Assistant vehicle
    device is suggested via the VIN and its state-of-charge, location and charging entities are pre-filled.
+   Leave *Charge points* empty to allow every charge point, including ones added later.
    A measured session only counts for the vehicle with evidence: a TRONITY charge of that vehicle at the same
    time, its charging status or a rising state of charge. Other cars using the same charge point are shown as
-   *unassigned / other vehicles*. Configure charging status or SoC to detect home charging TRONITY missed.
-4. **Options** – polling interval, manufacturer sync, deviation thresholds, time tolerance, waiting time for
-   TRONITY, session detection (minimum power, pause, minimum energy) and history import.
+   *unassigned / other vehicles*. With charging status or SoC the integration also detects the vehicle's own
+   charges (incl. location) and reports those TRONITY does not have.
+4. **Options** – polling interval, manufacturer sync, **contract start** (default: day of the first TRONITY
+   charge; everything before it is ignored), deviation thresholds, time tolerance, waiting time for TRONITY,
+   session detection (minimum power, pause, minimum energy) and history import.
 
 ## Dashboard card
 
@@ -47,7 +53,7 @@ The integration brings its own card – no extra installation. Add *TRONITY Driv
 ```yaml
 type: custom:tronity-driver-card
 vin: WBA00000000000001   # optional (default: first vehicle), or `entity: sensor.x3_…`
-default_tab: overview    # overview | history | charges
+default_tab: overview    # overview | history | charges | statistics
 default_period: month    # month | quarter | year | all
 charges_view: table      # table | gallery
 ```
@@ -56,20 +62,28 @@ Every view has a period bar: previous / next / today and month, quarter, year or
 reads the portal and reconciles right away (same as `tronity_driver.refresh`).
 
 - **Overview:** home charging of the period as a flow *per vehicle → measured → billed* (kWh and €) with
-  losses and TRONITY delta, refund, billing missing, balance with an electricity price, totals.
+  losses and TRONITY delta, refund, *billing missing* and *missing in TRONITY* (click → the matching charges),
+  balance with an electricity price.
 - **History:** charts for energy (vehicle, measured, billed), refund vs. actual cost and deviation, and a table
   per month/quarter/year with the deltas below the values (green positive, red negative; %, kWh, €).
 - **Charges:** table or gallery; per charge *per vehicle (battery) / measured / billed (kWh, €)* with the deltas
-  below the values (%, kWh, €), filter pills (home, your Home Assistant zones, other places, billing missing) and sorting
-  (newest, amount). Open items explain why (charge missing in TRONITY, home rate missing, TRONITY not synced yet)
-  and which evidence links them to the vehicle.
+  below the values (%, kWh, €), charge point and charging power. Place pills *Home*, your Home Assistant zones
+  (e.g. *Work*) and *Other* are all active by default – deselect one to hide its charges; the sums of the shown
+  charges are on top. Status filter *all / not reimbursed / missing in TRONITY*, sorting (newest, amount). Open
+  items explain why (charge missing in TRONITY, home rate missing, TRONITY not synced yet) and which evidence
+  links them to the vehicle.
+- **Statistics:** energy charged and differences (TRONITY vs. measured, loss measured vs. vehicle, TRONITY vs.
+  vehicle) per week, month, quarter or year; charging speed classes with energy, average power and losses; a
+  scatter plot of the loss against the charging power. The place pills apply here as well.
 
 ## Long-term data
 
 Nothing is thrown away: charges and vehicles stay when a vehicle leaves TRONITY (vehicle change), the sessions
 of a removed charge point (e.g. Shelly replaced by a wallbox) keep counting for the past, and every
 reconciliation result (per charge and per month) is archived – deviations, refunds and unreimbursed energy
-remain available in the card, the actions and the long-term statistics.
+remain available in the card, the actions and the long-term statistics. For vehicles that are still mapped,
+the archive is rebuilt from the complete current result on every reconciliation, so figures of an older
+version or from before the contract start do not linger.
 
 ## Entities
 
@@ -86,7 +100,8 @@ Events (`event` entity and bus event `tronity_driver_event`): `new_charge`, `new
 
 - `tronity_driver.refresh` – read the portal and reconcile now.
 - `tronity_driver.get_charges` – all charges of a period (VIN, place, energy, rate, cost) as response data.
-- `tronity_driver.get_reconciliation` – per-charge reconciliation, unreimbursed sessions and monthly figures.
+- `tronity_driver.get_reconciliation` – per-charge reconciliation, unreimbursed sessions, charges the vehicle
+  reported (with their TRONITY status) and monthly figures.
 
 ```yaml
 automation:

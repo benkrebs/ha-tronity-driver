@@ -27,6 +27,8 @@ CONF_MIN_POWER: Final = "min_power"
 CONF_MAX_GAP: Final = "max_gap"
 CONF_MIN_SESSION_KWH: Final = "min_session_kwh"
 CONF_BACKFILL_DAYS: Final = "backfill_days"
+CONF_CONTRACT_START: Final = "contract_start"
+"""Start of the reimbursement contract (``YYYY-MM-DD``); unset: day of the first TRONITY charge."""
 
 DEFAULT_OPTIONS: Final[dict[str, float | bool]] = {
     CONF_SCAN_INTERVAL: 30,
