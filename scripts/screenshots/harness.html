@@ -1,0 +1,81 @@
+<!doctype html>
+<!--
+  Renders the dashboard card outside Home Assistant with demo.json (README screenshots).
+  Serve the repository root (python -m http.server) and open
+  /scripts/screenshots/harness.html?tab=overview&period=year&view=table&lang=en&theme=light
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<title>TRONITY Driver card – demo</title>
+<style>
+  :root {
+    --primary-color: #03a9f4; --accent-color: #ff9800; --primary-text-color: #212121;
+    --secondary-text-color: #727272; --divider-color: rgba(0, 0, 0, .12); --card-background-color: #fff;
+    --error-color: #db4437; --warning-color: #ffa600; --success-color: #43a047; --info-color: #039be5;
+    --ha-card-border-radius: 12px; font-family: Roboto, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  body.dark {
+    --primary-text-color: #e1e1e1; --secondary-text-color: #9b9b9b; --divider-color: rgba(225, 225, 225, .12);
+    --card-background-color: #1c1c1c; background: #111;
+  }
+  body { margin: 0; padding: 16px; background: #f5f5f5; color: var(--primary-text-color); }
+  #wrap { width: var(--w, 760px); }
+</style>
+</head>
+<body>
+<div id="wrap"></div>
+<script type="module">
+  const mdi = await import("https://esm.sh/@mdi/js@7.4.47");
+  const svgName = (icon) => "mdi" + icon.replace(/^mdi:/, "").split("-").map((p) => p[0].toUpperCase() + p.slice(1)).join("");
+  customElements.define("ha-card", class extends HTMLElement {
+    connectedCallback() {
+      Object.assign(this.style, {
+        display: "block", background: "var(--card-background-color)", color: "var(--primary-text-color)",
+        borderRadius: "12px", border: "1px solid var(--divider-color)", overflow: "hidden",
+      });
+    }
+  });
+  customElements.define("ha-icon", class extends HTMLElement {
+    static get observedAttributes() { return ["icon"]; }
+    connectedCallback() { this.attributeChangedCallback(); }
+    attributeChangedCallback() {
+      const path = mdi[svgName(this.getAttribute("icon") || "")];
+      // styles must be inline: the card renders into its own shadow root
+      this.style.display = "inline-flex";
+      this.style.verticalAlign = "middle";
+      const size = "var(--mdc-icon-size, 24px)";
+      this.innerHTML = path
+        ? `<svg viewBox="0 0 24 24" style="width:${size};height:${size};fill:currentColor"><path d="${path}"/></svg>`
+        : "";
+    }
+  });
+
+  const q = new URLSearchParams(location.search);
+  if (q.get("theme") === "dark") document.body.classList.add("dark");
+  if (q.get("width")) document.documentElement.style.setProperty("--w", `${q.get("width")}px`);
+  const data = await (await fetch("demo.json")).json();
+  // the card works with local time; freeze "now" to the demo date
+  const RealDate = Date, now = new RealDate(data.updated).getTime();
+  globalThis.Date = class extends RealDate {
+    constructor(...a) { super(...(a.length ? a : [now])); }
+    static now() { return now; }
+  };
+  await import("../../custom_components/tronity_driver/frontend/tronity-driver-card.js");
+  const card = document.createElement("tronity-driver-card");
+  card.setConfig({
+    type: "custom:tronity-driver-card",
+    default_tab: q.get("tab") || "overview",
+    default_period: q.get("period") || "month",
+    charges_view: q.get("view") || "table",
+  });
+  const lang = q.get("lang") || "en";
+  card.hass = {
+    language: lang, locale: { language: lang },
+    callWS: async () => structuredClone(data),
+  };
+  document.getElementById("wrap").appendChild(card);
+  setTimeout(() => document.body.setAttribute("data-ready", "1"), 800);
+</script>
+</body>
+</html>

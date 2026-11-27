@@ -18,24 +18,37 @@ the **TRONITY Driver** portal. Check the address you sign in at:
 | `https://app.tronity.io` or the TRONITY mobile app (private TRONITY account) | **not this integration** – use the official [TRONITY app](https://www.tronity.io/tronity-app/app-uebersicht) ([iOS](https://apps.apple.com/de/app/tronity/id1549509183), [Android](https://play.google.com/store/apps/details?id=com.tronity)) and the official [TRONITY Home Assistant integration](https://github.com/tronity/homeassistant) published by TRONITY |
 | `https://fleet.tronity.io` (fleet manager) | not supported |
 
-## What it does
+## What it does for you
 
-Brings your **TRONITY Driver** portal into Home Assistant and **compares the reimbursed home charges with the
-energy your own meter measured**.
+Your employer reimburses home charging based on what TRONITY *calculates* from your car's data – but you pay
+the electricity bill based on what your *meter* counts. This integration brings both into Home Assistant and
+answers the questions the portal leaves open:
 
-- Every TRONITY vehicle becomes a device: last charge (energy, cost, place, category), monthly/yearly energy and
-  refund, home charging rate, odometer, a calendar with all charges, and an event entity for new charges.
-- Add any number of **charge points** (Shelly plug, wallbox, sub-meter …) and **map vehicles** to their Home
-  Assistant entities (state of charge, location, charging status). Several vehicles can share a charge point,
-  and a vehicle can use several charge points (e.g. Shelly and wallbox side by side).
-- Per home charge: measured vs. billed energy, deviation in %, kWh and money, and a configurable "conspicuous"
-  threshold (sliders). Measured home charging that has no reimbursed charge in TRONITY is detected as well.
-- **Charges missing in TRONITY:** charges the vehicle itself reported in Home Assistant (charging status / state
-  of charge) – at home or anywhere else – without a TRONITY charge at that time are listed as open items.
-- Long-term statistics back-dated to when charging happened (Energy dashboard ready).
+<p align="center">
+  <img src="https://raw.githubusercontent.com/benkrebs/ha-tronity-driver/main/docs/images/overview.png" width="640" alt="Overview: energy into the battery, measured at the meter and billed by TRONITY, refund, open items and balance for the year">
+</p>
 
-The integration only reads your own data with your own login, polls gently (default every 30 minutes) and
-reuses the login for days.
+- **Am I getting back what I paid?** Every home charge is matched with the energy your wallbox, Shelly plug
+  or sub-meter actually measured. You see *into the battery → measured → billed* in kWh and euros, per charge,
+  month and year, and – with your electricity price – the balance between refund and actual cost.
+- **Is anything missing?** The integration flags what costs you money: home charges that TRONITY recorded
+  without the home rate, charging your meter measured that TRONITY does not know, and charges your car
+  reported (charging status or rising state of charge) – at home or anywhere else – that are missing in
+  TRONITY. Each item says why it is open and which evidence links it to your car, so you can raise it with
+  your fleet manager.
+- **How big are my charging losses?** TRONITY bills a modelled loss on top of the energy that reached the
+  battery. Comparing it with your meter shows your real losses – and how they change with charging speed
+  (granny cable vs. wallbox).
+- **Tell me when something is off.** A deviation above your threshold, an unreimbursed session or a new
+  charge fires an event – use it for a phone notification or any other automation.
+- **Keep the records.** Charges, refunds and reconciliation results are archived in Home Assistant, survive a
+  vehicle or meter change, and feed long-term statistics (Energy dashboard ready).
+
+Everything is set up in the UI: any number of charge points (e.g. Shelly first, wallbox later) and vehicles,
+several cars on one wallbox, one car on several charge points. The integration only reads your own data with
+your own login, polls gently (default every 30 minutes) and reuses the login for days.
+
+*Screenshots show made-up demo data.*
 
 <!-- ha-marketplace:exclude-start -->
 ## Installation
@@ -69,7 +82,8 @@ services*.
 
 ## Dashboard card
 
-The integration brings its own card – no extra installation. Add *TRONITY Driver* in the card picker or:
+The integration brings its own card – no extra installation. Add *TRONITY Driver (unofficial)* in the card
+picker or:
 
 ```yaml
 type: custom:tronity-driver-card
@@ -79,23 +93,58 @@ default_period: month    # month | quarter | year | all
 charges_view: table      # table | gallery
 ```
 
-Every view has a period bar: previous / next / today and month, quarter, year or all. The button in the header
-reads the portal and reconciles right away (same as `tronity_driver.refresh`).
+Every view has a period bar (previous / next, month, quarter, year or all). The button in the header reads the
+portal and reconciles right away (same as `tronity_driver.refresh`). The card follows your Home Assistant
+theme and language (English and German).
 
-- **Overview:** home charging of the period as a flow *per vehicle → measured → billed* (kWh and €) with
-  losses and TRONITY delta, refund, *billing missing* and *missing in TRONITY* (click → the matching charges),
-  balance with an electricity price.
-- **History:** charts for energy (vehicle, measured, billed), refund vs. actual cost and deviation, and a table
-  per month/quarter/year with the deltas below the values (green positive, red negative; %, kWh, €).
-- **Charges:** table or gallery; per charge *per vehicle (battery) / measured / billed (kWh, €)* with the deltas
-  below the values (%, kWh, €), charge point and charging power. Place pills *Home*, your Home Assistant zones
-  (e.g. *Work*) and *Other* are all active by default – deselect one to hide its charges; the sums of the shown
-  charges are on top. Status filter *all / not reimbursed / missing in TRONITY*, sorting (newest, amount). Open
-  items explain why (charge missing in TRONITY, home rate missing, TRONITY not synced yet) and which evidence
-  links them to the vehicle.
-- **Statistics:** energy charged and differences (TRONITY vs. measured, loss measured vs. vehicle, TRONITY vs.
-  vehicle) per week, month, quarter or year; charging speed classes with energy, average power and losses; a
-  scatter plot of the loss against the charging power. The place pills apply here as well.
+### Overview
+
+Home charging of the period as a flow *into the battery → measured → billed* with losses and the TRONITY
+difference in kWh and euros, the refund, *billing missing* and *missing in TRONITY* (click → the matching
+charges) and the balance against your actual electricity cost.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/benkrebs/ha-tronity-driver/main/docs/images/overview-dark-de.png" width="640" alt="Overview in the dark theme and in German">
+</p>
+
+### History
+
+Charts for energy (vehicle, measured, billed), refund vs. actual cost and deviation, and a table per month,
+quarter or year with the differences below the values (green positive, red negative; %, kWh, €).
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/benkrebs/ha-tronity-driver/main/docs/images/history.png" width="640" alt="History: monthly energy chart and table with differences">
+</p>
+
+### Charges
+
+Every charge with *vehicle (battery) / measured / billed* in kWh and euros, the differences, charge point,
+state of charge and charging power. Place pills (*Home*, your Home Assistant zones such as *Work*, *Other*)
+hide or show charges, the sums of the shown charges are on top. Filter for *not reimbursed* or *missing in
+TRONITY* to get a list for your fleet manager – each open item explains the reason (charge missing in TRONITY,
+home rate missing, TRONITY not synced yet) and the evidence. Table or gallery view, sorted by date or amount.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/benkrebs/ha-tronity-driver/main/docs/images/charges.png" width="640" alt="Charges table with a reconciled charge, a charge missing in TRONITY and a not reimbursed session">
+</p>
+
+<details>
+<summary>Gallery view</summary>
+<p align="center">
+  <img src="https://raw.githubusercontent.com/benkrebs/ha-tronity-driver/main/docs/images/charges-gallery.png" width="640" alt="Charges as gallery">
+</p>
+</details>
+
+### Statistics
+
+Energy charged and the differences (TRONITY vs. measured, loss measured vs. vehicle, TRONITY vs. vehicle) per
+week, month, quarter or year; charging speed classes with energy, average power and losses; a scatter plot of
+the loss against the charging power. The place pills apply here as well (screenshots: home only).
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/benkrebs/ha-tronity-driver/main/docs/images/statistics.png" width="640" alt="Statistics: energy charged and differences per month">
+  <img src="https://raw.githubusercontent.com/benkrebs/ha-tronity-driver/main/docs/images/statistics-speed.png" width="640" alt="Statistics: charging speed classes and loss against charging power">
+</p>
 
 ## Long-term data
 
@@ -161,6 +210,10 @@ uv venv --python 3.14 && uv pip install -e lib "pytest-homeassistant-custom-comp
 The integration ships its own copy of the library in `custom_components/tronity_driver/api/` (no PyPI
 dependency). `lib/src/tronity_driver` is the source of truth; after changing it run
 `python scripts/sync_vendor.py` (CI fails if the copy is outdated).
+
+Screenshots: `python scripts/screenshots/demo_data.py > scripts/screenshots/demo.json` (made-up data), serve the
+repository root (`python -m http.server`) and open `scripts/screenshots/harness.html?tab=overview&period=year`
+(also `theme=dark`, `lang=de`, `view=gallery`); it renders the card outside Home Assistant.
 
 Releases: bump the version in `lib/pyproject.toml`, `lib/src/tronity_driver/const.py` and `manifest.json`,
 sync the copy, push a tag `vX.Y.Z` – the workflow creates the GitHub release the Marketplace installs (and
