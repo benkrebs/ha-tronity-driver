@@ -12,7 +12,7 @@ def test_vehicle(vehicles_payload):
     assert vehicle.vin == "WBA00000000000001"
     assert vehicle.name == "X3"
     assert vehicle.battery_kwh == 19.7
-    assert vehicle.fleet_name == "BMW AG"
+    assert vehicle.fleet_name == "Example Fleet"
     assert vehicle.use_tcu is True
     assert vehicle.last_sync_at == datetime(2026, 11, 26, 15, 1, 29, tzinfo=UTC)
 

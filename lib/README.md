@@ -1,4 +1,11 @@
-# tronity-driver
+# tronity-driver (unofficial)
+
+> **Independent community project – not developed, endorsed or supported by TRONITY GmbH.** For fleet drivers
+> who use the *TRONITY Driver* portal (`https://lim.tronity.io`); private TRONITY users should use the official
+> [TRONITY app](https://www.tronity.io/tronity-app/app-uebersicht) and TRONITY's
+> [Home Assistant integration](https://github.com/tronity/homeassistant). The portal API is undocumented and
+> automated access may conflict with the [TRONITY terms](https://www.tronity.io/agb) (section 10). Use at your
+> own risk – see the [disclaimer](https://github.com/benkrebs/ha-tronity-driver#disclaimer-and-legal-notes).
 
 Async Python client and CLI for the TRONITY Driver portal (e.g. `https://lim.tronity.io`): vehicles, charging
 sessions (time, place, SoC, energy, tariff, cost, VIN), monthly reimbursement statistics – plus pure helpers to
@@ -23,3 +30,4 @@ async with aiohttp.ClientSession() as session:
 ```
 
 Used by the Home Assistant integration [ha-tronity-driver](https://github.com/benkrebs/ha-tronity-driver).
+License: [MIT](LICENSE).

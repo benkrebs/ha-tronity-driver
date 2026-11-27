@@ -1,7 +1,27 @@
-# TRONITY Driver for Home Assistant
+# TRONITY Driver for Home Assistant (unofficial)
 
-Brings your **TRONITY Driver** portal (e.g. `https://lim.tronity.io`, used by fleets to reimburse home charging)
-into Home Assistant and **reconciles the reimbursed home charges against the energy your own meter measured**.
+> [!IMPORTANT]
+> **This is an independent community project. It is not developed, endorsed, supported or affiliated with
+> TRONITY GmbH.** "TRONITY" is used only to describe which service the software works with; all trademarks
+> belong to their owners. The integration uses an undocumented internal API of the portal – **use it at your
+> own risk** and read the [disclaimer](#disclaimer-and-legal-notes) first.
+
+## Who this is for
+
+This integration is **only for drivers of a company fleet** whose employer reimburses home charging through
+the **TRONITY Driver** portal. Check the address you sign in at:
+
+| You sign in at … | Use |
+|---|---|
+| **`https://lim.tronity.io`** (TRONITY Driver, fleet home-charging reimbursement) | this integration |
+| another `*.tronity.io` driver portal of your fleet | possibly this integration – try it with *Portal URL*, no guarantee |
+| `https://app.tronity.io` or the TRONITY mobile app (private TRONITY account) | **not this integration** – use the official [TRONITY app](https://www.tronity.io/tronity-app/app-uebersicht) ([iOS](https://apps.apple.com/de/app/tronity/id1549509183), [Android](https://play.google.com/store/apps/details?id=com.tronity)) and the official [TRONITY Home Assistant integration](https://github.com/tronity/homeassistant) published by TRONITY |
+| `https://fleet.tronity.io` (fleet manager) | not supported |
+
+## What it does
+
+Brings your **TRONITY Driver** portal into Home Assistant and **compares the reimbursed home charges with the
+energy your own meter measured**.
 
 - Every TRONITY vehicle becomes a device: last charge (energy, cost, place, category), monthly/yearly energy and
   refund, home charging rate, odometer, a calendar with all charges, and an event entity for new charges.
@@ -9,19 +29,20 @@ into Home Assistant and **reconciles the reimbursed home charges against the ene
   Assistant entities (state of charge, location, charging status). Several vehicles can share a charge point,
   and a vehicle can use several charge points (e.g. Shelly and wallbox side by side).
 - Per home charge: measured vs. billed energy, deviation in %, kWh and money, and a configurable "conspicuous"
-  threshold (sliders). Measured home charging that TRONITY did not reimburse is detected as well.
-- **Charges TRONITY is missing:** charges the vehicle itself reported in Home Assistant (charging status / state
-  of charge) – at home or anywhere else – without a TRONITY charge at that time are listed as errors.
+  threshold (sliders). Measured home charging that has no reimbursed charge in TRONITY is detected as well.
+- **Charges missing in TRONITY:** charges the vehicle itself reported in Home Assistant (charging status / state
+  of charge) – at home or anywhere else – without a TRONITY charge at that time are listed as open items.
 - Long-term statistics back-dated to when charging happened (Energy dashboard ready).
 
-> Uses the portal's internal API (not officially documented). The integration only reads your own data and polls
-> gently; the login is reused for days.
+The integration only reads your own data with your own login, polls gently (default every 30 minutes) and
+reuses the login for days.
 
 <!-- ha-marketplace:exclude-start -->
 ## Installation
 
 **Marketplace / HACS:** add `https://github.com/benkrebs/ha-tronity-driver` as a custom repository (category
-*Integration*), install *TRONITY Driver*, then add the integration under *Settings → Devices & services*.
+*Integration*), install *TRONITY Driver (unofficial)*, then add the integration under *Settings → Devices &
+services*.
 
 [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=tronity_driver)
 
@@ -144,3 +165,55 @@ dependency). `lib/src/tronity_driver` is the source of truth; after changing it 
 Releases: bump the version in `lib/pyproject.toml`, `lib/src/tronity_driver/const.py` and `manifest.json`,
 sync the copy, push a tag `vX.Y.Z` – the workflow creates the GitHub release the Marketplace installs (and
 publishes the library to PyPI if the repository variable `PUBLISH_PYPI` is `true`).
+
+## Disclaimer and legal notes
+
+*Not legal advice – the following describes the author's understanding (German/EU law) and how the project
+was built. If in doubt, ask TRONITY or your fleet manager before using it.*
+
+- **No affiliation.** This project is not provided, endorsed or supported by TRONITY GmbH or by any fleet or
+  employer. Do not contact TRONITY support about it; report problems in this repository.
+- **Use at your own risk.** The software is provided "as is", without warranty of any kind (see
+  [LICENSE](LICENSE)). The authors are not liable for damage, data loss, blocked accounts, wrong figures or
+  any financial consequences.
+- **Undocumented API.** The portal has no public API. The integration talks to the same internal endpoints
+  that the portal's web page uses in your browser; they can change or be shut down at any time, which will
+  break the integration.
+- **How the API was analysed.** Only by observing the network traffic of the author's own, regular browser
+  login and by reading the JavaScript that the portal sends to every browser. No program was decompiled, no
+  access control, rate limit or copy protection is circumvented, and no data of other users is accessed –
+  the integration signs in with *your* credentials exactly like the browser does and identifies itself with
+  its own User-Agent. Observing and testing how a program works as a lawful user (§ 69d (3) UrhG,
+  Art. 5 (3) Directive 2009/24/EC) and gaining know-how by observing a publicly available product
+  (§ 3 (1) no. 2 GeschGehG) are generally permitted. This repository contains no code, logos or other
+  assets of TRONITY; [docs/API.md](docs/API.md) only describes the observed interface for interoperability.
+- **TRONITY terms of use.** TRONITY's general terms ([AGB](https://www.tronity.io/agb), version 1.2 of
+  25.05.2023, section 10) permit individual use only and prohibit retrieving, evaluating or storing content
+  "in systematic or automated form"; TRONITY reserves the right to block the account and to claim damages.
+  Your fleet contract or employer policies may contain further rules. Automated polling by this integration
+  can therefore breach your contract with TRONITY even though it only reads your own data. **You alone are
+  responsible for checking whether you may use it** – ask TRONITY or your fleet manager for consent if in
+  doubt. The integration keeps the load low (one login reused for days, polling every 10–360 min,
+  manufacturer sync at most hourly, read-only apart from login/logout and that sync trigger).
+- **Results are indicative.** Deviations are computed from your own Home Assistant sensors (e.g. a Shelly
+  plug), which are usually not calibrated meters under German weights-and-measures law (MessEG). Figures
+  of this integration are not a legally binding basis for billing or reimbursement claims; clarify
+  discrepancies with your fleet manager using the official portal data.
+- **Privacy.** Credentials, session cookie and all data stay in your Home Assistant instance and are only
+  sent to the TRONITY servers. Diagnostics downloads redact personal data.
+- **Rights holders.** If TRONITY GmbH objects to this project, please open an issue or write to
+  mail@benkrebs.de – the project will be adjusted or taken down.
+
+**Kurzfassung (Deutsch):** Inoffizielles Community-Projekt, nicht von der TRONITY GmbH. Nur für
+Flotten-Fahrer, die sich im *TRONITY Driver*-Portal (`https://lim.tronity.io`) anmelden – private
+TRONITY-Nutzer verwenden die offizielle [TRONITY-App](https://www.tronity.io/tronity-app/app-uebersicht) und die
+offizielle [Home-Assistant-Integration von TRONITY](https://github.com/tronity/homeassistant). Die Integration
+nutzt eine undokumentierte interne Schnittstelle; automatisierte Abrufe können gegen die
+[AGB von TRONITY](https://www.tronity.io/agb) (Ziffer 10) verstoßen und zur Sperrung des Kontos führen.
+Nutzung auf eigene Gefahr und eigene Verantwortung, ohne Gewährleistung. Messwerte aus Home Assistant sind
+nicht geeicht und keine verbindliche Abrechnungsgrundlage.
+
+## License
+
+[MIT](LICENSE) – free to use, copy, modify and distribute, also commercially, as long as the copyright and
+license notice are kept. The library in `lib/` is MIT licensed as well ([lib/LICENSE](lib/LICENSE)).

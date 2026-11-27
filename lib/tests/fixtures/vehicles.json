@@ -17,7 +17,7 @@
    "degradation": null,
    "efficiency": null,
    "fleetId": "00000000-0000-4000-8000-000000000002",
-   "fleetName": "BMW AG",
+   "fleetName": "Example Fleet",
    "fleetScopes": null,
    "fleetChargeLock": null,
    "fleetTripLock": null,

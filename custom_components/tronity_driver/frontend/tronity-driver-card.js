@@ -10,7 +10,7 @@
  *   default_period: month | quarter | year | all
  *   charges_view: table | gallery
  */
-const VERSION = "0.5.0";
+const VERSION = "0.5.1";
 
 const TEXT = {
   de: {
@@ -1124,8 +1124,8 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === "tronity-driver-card")) {
   window.customCards.push({
     type: "tronity-driver-card",
-    name: "TRONITY Driver",
-    description: "Charges, reimbursement and reconciliation of a TRONITY vehicle",
+    name: "TRONITY Driver (unofficial)",
+    description: "Charges, reimbursement and reconciliation of a TRONITY Driver vehicle – community project, not by TRONITY",
     preview: true,
     documentationURL: "https://github.com/benkrebs/ha-tronity-driver",
   });

@@ -37,7 +37,7 @@ def charge_point_device_info(subentry: ConfigSubentry) -> DeviceInfo:
         identifiers={(DOMAIN, f"cp_{subentry.subentry_id}")},
         name=subentry.title,
         model="Charge point",
-        manufacturer="TRONITY Driver",
+        manufacturer="ha-tronity-driver (unofficial)",
         entry_type=DeviceEntryType.SERVICE,
     )
 

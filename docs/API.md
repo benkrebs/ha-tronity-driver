@@ -1,8 +1,15 @@
-# TRONITY LIM – API-Analyse (reverse engineered)
+# TRONITY Driver – Schnittstellenbeschreibung (inoffiziell)
 
-Stand: 2026-11-26, ermittelt aus dem SPA-Bundle von `https://lim.tronity.io` (Vue 3 + Vuetify, generierter
-OpenAPI-Client) und verifiziert per Live-Login. **Keine offizielle, dokumentierte API** – kann sich ohne
-Ankündigung ändern.
+Stand: 2026-11-26, ermittelt durch Beobachtung des Netzwerkverkehrs des eigenen, regulären Browser-Logins und aus
+dem JavaScript, das `https://lim.tronity.io` an jeden Browser ausliefert (Vue 3 + Vuetify, generierter
+OpenAPI-Client); verifiziert per Login mit dem eigenen Konto. **Keine offizielle, dokumentierte API** – kann sich
+ohne Ankündigung ändern.
+
+> **Rechtlicher Hinweis:** Inoffizielle Beschreibung zur Herstellung der Interoperabilität, nicht von der
+> TRONITY GmbH autorisiert. Kein Code, keine Grafiken oder sonstigen Inhalte von TRONITY; keine Umgehung von
+> Zugangs- oder Schutzmechanismen, kein Zugriff auf fremde Daten. Die [AGB von TRONITY](https://www.tronity.io/agb)
+> (Ziffer 10) untersagen systematische/automatisierte Abrufe – siehe
+> [Disclaimer im README](../README.md#disclaimer-and-legal-notes). Beispielwerte sind anonymisiert.
 
 ## 1. Systemlandschaft
 
@@ -89,7 +96,7 @@ Schreibende Endpunkte (`POST/PATCH/DELETE` auf charges, cards, merge, comment �
 | `vin` | `WBA00000000000001` | Fahrgestellnummer |
 | `displayName`, `manufacture`, `model` | `X3`, `BMW`, `X3` | |
 | `kWh` | `19.7` | Batteriekapazität (netto) |
-| `fleetId`, `fleetName` | `BMW AG` | Flotte (Erstattungsgeber) |
+| `fleetId`, `fleetName` | `Example Fleet` | Flotte (Erstattungsgeber) |
 | `useTCU` | `true` | Heimladungen werden über TRONITY Charging Unit (Modell) bewertet |
 | `offline`, `pause`, `archive`, `valid`, `payed` | bool | Status |
 | `lastSyncAt` | ISO | letzter Datenabgleich mit OEM |
@@ -123,11 +130,12 @@ Ladungen ohne Card zählen in den Stats als `totalPublic` (z. B. Laden am Arbeit
 `name` ("Laden Zuhause 2026"), `category` ("Home"), `currency`, `prices[] {ac, price, unit:"kWh", timezone}`,
 `flat`, `base`, `startDate`/`endDate`, `address`, `addressLocation`, `radius`, `vehicleId`, `fleet`, `active`.
 
-## 6. Beobachtungen aus den Echtdaten (Okt–Nov 2026, 19 Ladungen)
+## 6. Beobachtungen (eigenes Konto, Okt–Nov 2026)
 
-* 5 Heimladungen (Tarif 0,34 €/kWh, ~2 kW AC → Schuko/Notladekabel), 14 Ladungen ohne Tarif (Laden am Arbeitsplatz).
-* `kWhFinal / kWh` bei Heimladungen 1,18 – 1,28 → TCU-Modell schlägt **18–28 % Ladeverlust** auf. Genau das macht den
-  Abgleich mit einem echten Zähler in Home Assistant interessant.
+* Heimladungen haben einen Tarif (Card `Home`); Ladungen außerhalb aller Tarif-Geofences haben keinen Tarif und
+  keine Kosten.
+* `kWhFinal / kWh` lag bei den beobachteten Heimladungen bei etwa 1,2 – 1,3, d. h. die abgerechnete Energie enthält
+  einen modellierten Ladeverlust. Deshalb ist der Vergleich mit einem eigenen Zähler in Home Assistant aufschlussreich.
 * TRONITY splittet Sessions (z. B. 16:48–17:26 und 17:26–06:57 am selben Ort) → Abgleich muss n:m-fähig sein.
 * Geocoding schwankt (am selben Ort wechselnde Straßennamen), Zuordnung erfolgt trotzdem über die Card.
 * `stats-month.homeKWh` = Σ `kWhFinal` der Heimladungen, `homeCost` = Σ `cost` → Erstattungsbetrag.

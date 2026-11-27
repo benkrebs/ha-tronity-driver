@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "TRONITY Driver verbinden",
-        "description": "Melde dich mit dem Konto des TRONITY-Driver-Portals ({portal}) an. Die Sitzung wird wiederverwendet; das Passwort wird nur für eine erneute Anmeldung benötigt.",
+        "description": "Inoffizielle Community-Integration, nicht von TRONITY bereitgestellt oder unterstützt. Nur für Flotten-Fahrer des TRONITY-Driver-Portals ({portal}); mit einem privaten TRONITY-Konto (app.tronity.io) bitte die offizielle TRONITY-Integration verwenden. Sie nutzt eine undokumentierte Schnittstelle des Portals; automatisierte Abrufe können gegen die Nutzungsbedingungen von TRONITY verstoßen – Nutzung auf eigene Gefahr.\n\nMelde dich mit dem Konto des TRONITY-Driver-Portals an. Die Sitzung wird wiederverwendet; das Passwort wird nur für eine erneute Anmeldung benötigt.",
         "data": {
           "email": "E-Mail",
           "password": "Passwort",

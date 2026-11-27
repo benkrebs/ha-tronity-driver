@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connect TRONITY Driver",
-        "description": "Sign in with the account you use for the TRONITY Driver portal ({portal}). The session is reused, the password is only needed when the portal asks for a new login.",
+        "description": "Unofficial community integration, not provided or supported by TRONITY. Only for fleet drivers of the TRONITY Driver portal ({portal}); with a private TRONITY account (app.tronity.io) use the official TRONITY integration instead. It uses an undocumented portal API; automated access may conflict with the TRONITY terms of use – use at your own risk.\n\nSign in with the account you use for the TRONITY Driver portal. The session is reused, the password is only needed when the portal asks for a new login.",
         "data": {
           "email": "Email",
           "password": "Password",
