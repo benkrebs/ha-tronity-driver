@@ -10,7 +10,7 @@
  *   default_period: month | quarter | year | all
  *   charges_view: table | gallery
  */
-const VERSION = "0.5.2";
+const VERSION = "0.5.3";
 
 const TEXT = {
   de: {
@@ -48,6 +48,29 @@ const TEXT = {
     states: {
       charging: "Lädt zu Hause", waiting: "Wartet auf TRONITY", ok: "Abgeglichen", deviation: "Abweichung",
       not_reimbursed: "Nicht erstattet", tronity_only: "Nicht gemessen", no_data: "Keine Messdaten",
+    },
+    stateHelp: {
+      charging: "Das Fahrzeug lädt gerade an einem Ladepunkt zu Hause. Nach dem Ladeende wird die Ladung mit TRONITY abgeglichen.",
+      waiting: "Der Zähler hat eine Ladung gemessen, TRONITY hat dazu noch keine Ladung. Die Integration wartet, bis TRONITY mit dem Fahrzeughersteller synchronisiert hat (Wartezeit in den Optionen).",
+      ok: "Die letzte Heimladung ist abgeglichen: abgerechnete und gemessene Energie stimmen innerhalb der Schwelle überein.",
+      deviation: "Bei der letzten Heimladung weichen abgerechnete und gemessene Energie stärker voneinander ab als die eingestellte Schwelle.",
+      not_reimbursed: "Der Zähler hat eine Ladung dieses Fahrzeugs gemessen, für die TRONITY keine Heimladung erstattet.",
+      tronity_only: "TRONITY hat eine Heimladung, aber für dieses Fahrzeug wurde im Zeitfenster der Ladung am Ladepunkt (fast) nichts gemessen. Die Details unten zeigen, was der Zähler in dieser Zeit gemessen hat und warum es nicht zugeordnet wurde.",
+      no_data: "Für das Zeitfenster der Heimladung fehlen noch Messdaten eines Ladepunkts (noch nicht verarbeitet oder Zähler nicht erreichbar).",
+    },
+    showItem: "Vorgang anzeigen", close: "Schließen", stateTitle: "Status der letzten Heimladung", window: "Zeitfenster",
+    diag_nothing: "Am Ladepunkt wurde im Zeitfenster {window} nichts gemessen – Fahrzeug an anderer Steckdose geladen, Zähler aus oder Ladestrom nicht über diesen Zähler?",
+    diag_session: "Gemessen {kwh} kWh ({time}, {cp})",
+    diag_self_outside: "diesem Fahrzeug zugeordnet, aber außerhalb des Zeitfensters {window}",
+    diag_other: "einem anderen Fahrzeug zugeordnet",
+    diag_gap: "Messdaten von {cp} erst bis {until}",
+    diag_reason: {
+      no_evidence: "keinem Fahrzeug zugeordnet: kein Beleg (weder passende TRONITY-Ladung noch Ladestatus oder steigender Ladezustand)",
+      ambiguous: "keinem Fahrzeug zugeordnet: mehrdeutig zwischen mehreren Fahrzeugen",
+      charging_elsewhere: "nicht zugeordnet: laut TRONITY lud das Fahrzeug zu dieser Zeit woanders",
+      away: "nicht zugeordnet: laut Standort war das Fahrzeug nicht in der Zone des Ladepunkts",
+      discharging: "nicht zugeordnet: der Ladezustand des Fahrzeugs ist gefallen",
+      not_charging: "nicht zugeordnet: der Ladestatus meldete „lädt nicht“",
     },
     categories: { home: "Zuhause", company: "Firma", public: "Öffentlich", private: "Privat", supercharger: "Supercharger", unassigned: "Ohne Tarif" },
   },
@@ -87,6 +110,29 @@ const TEXT = {
       charging: "Charging at home", waiting: "Waiting for TRONITY", ok: "Reconciled", deviation: "Deviation",
       not_reimbursed: "Not reimbursed", tronity_only: "Not measured", no_data: "No measurements",
     },
+    stateHelp: {
+      charging: "The vehicle is charging at a charge point at home. After the charge ends it is reconciled with TRONITY.",
+      waiting: "The meter measured a charge that TRONITY does not have yet. The integration waits until TRONITY has synced with the manufacturer (waiting time in the options).",
+      ok: "The latest home charge is reconciled: billed and measured energy agree within the threshold.",
+      deviation: "For the latest home charge, billed and measured energy differ by more than the configured threshold.",
+      not_reimbursed: "The meter measured a charge of this vehicle that TRONITY does not reimburse as a home charge.",
+      tronity_only: "TRONITY has a home charge, but (almost) nothing was measured for this vehicle at the charge point during the charge's time window. The details below show what the meter measured at that time and why it was not assigned.",
+      no_data: "Measurements of a charge point are still missing for the time window of the home charge (not processed yet or meter unavailable).",
+    },
+    showItem: "Show charge", close: "Close", stateTitle: "Status of the latest home charge", window: "Time window",
+    diag_nothing: "Nothing was measured at the charge point during {window} – charged at another socket, meter off or charging current not passing this meter?",
+    diag_session: "Measured {kwh} kWh ({time}, {cp})",
+    diag_self_outside: "assigned to this vehicle, but outside the time window {window}",
+    diag_other: "assigned to another vehicle",
+    diag_gap: "measurements of {cp} only until {until}",
+    diag_reason: {
+      no_evidence: "not assigned to any vehicle: no evidence (no matching TRONITY charge, charging status or rising state of charge)",
+      ambiguous: "not assigned to any vehicle: ambiguous between several vehicles",
+      charging_elsewhere: "not assigned: according to TRONITY the vehicle was charging elsewhere at that time",
+      away: "not assigned: according to its location the vehicle was not in the charge point's zone",
+      discharging: "not assigned: the vehicle's state of charge fell",
+      not_charging: "not assigned: the charging status reported “not charging”",
+    },
     categories: { home: "Home", company: "Company", public: "Public", private: "Private", supercharger: "Supercharger", unassigned: "No rate" },
   },
 };
@@ -113,6 +159,11 @@ const ym = (y, m) => `${y}-${String(m).padStart(2, "0")}`;
 const parseYm = (key) => key.split("-").map(Number);
 const addMonths = (key, n) => { const [y, m] = parseYm(key); const i = y * 12 + (m - 1) + n; return ym(Math.floor(i / 12), (i % 12) + 1); };
 const has = (v) => v !== null && v !== undefined;
+/** ``YYYY-MM`` of a timestamp in local time (like TRONITY: a charge belongs to the month it started in). */
+const ymOf = (iso) => { const dt = new Date(iso); return ym(dt.getFullYear(), dt.getMonth() + 1); };
+/** Stable key of a row (charge, measured session, vehicle report). */
+const rowKey = (row) => `${row.type}:${row.type === "missing" ? row.item.session_id : row.item.id}`;
+const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? "");
 
 class TronityDriverCard extends HTMLElement {
   static getConfigElement() { return document.createElement("tronity-driver-card-editor"); }
@@ -296,7 +347,7 @@ class TronityDriverCard extends HTMLElement {
     else {
       const views = { history: () => this._history(), charges: () => this._chargesView(), statistics: () => this._statistics() };
       const content = (views[this._tab] || (() => this._overview()))();
-      body = this._header() + this._tabs() + this._periodBar() + `<div class="content">${content}</div>`;
+      body = this._header() + this._tabs() + this._periodBar() + `<div class="content">${content}</div>` + (this._dialog ? this._stateDialog() : "");
     }
     this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>${body}</ha-card>`;
     const on = (sel, fn) => this.shadowRoot.querySelectorAll(sel).forEach((el) => el.addEventListener("click", () => { fn(el.dataset); this._render(); }));
@@ -315,13 +366,84 @@ class TronityDriverCard extends HTMLElement {
     on("[data-view]", (d) => { this._view = d.view; });
     on("[data-pmode]", (d) => { this._periodMode = d.pmode; });
     on("[data-shift]", (d) => { if (d.shift === "now") this._anchor = this._data.current_month.month; else this._shift(Number(d.shift)); });
-    on("[data-goto]", (d) => { this._tab = "charges"; this._statusFilter = d.goto; this._hidden = new Set(); });
+    on("[data-goto]", (d) => {
+      this._tab = "charges";
+      this._hidden = new Set();
+      if (d.goto === "home") {
+        // refund: the home charges of the period
+        this._statusFilter = "all";
+        this._hidden = new Set([...this._allRows().map((r) => r.place), "other"].filter((p) => p !== "home"));
+      } else this._statusFilter = d.goto;
+    });
+    on("[data-dialog]", (d) => { this._dialog = d.dialog === "open"; });
+    on("[data-show-item]", () => { this._dialog = false; this._showItem(this._data.state_item); });
     on("[data-refresh]", () => { this._refresh(); });
+    this.shadowRoot.querySelector(".dialog")?.addEventListener("click", (ev) => ev.stopPropagation());
+    if (this._focus) {
+      const el = this.shadowRoot.querySelector(`[data-key="${CSS.escape(this._focus)}"]`);
+      this._focus = undefined;
+      if (el) { el.classList.add("focus"); el.scrollIntoView({ behavior: "smooth", block: "center" }); }
+    }
+  }
+
+  /** Open the charges view on the month of an item and highlight it. */
+  _showItem(item) {
+    if (!item) return;
+    this._tab = "charges";
+    this._periodMode = "month";
+    this._anchor = ymOf(item.start);
+    this._statusFilter = "all";
+    this._hidden = new Set();
+    this._focus = `${item.type}:${item.id}`;
+  }
+
+  _stateDialog() {
+    const d = this._data, t = this._t, state = d.state, item = d.state_item;
+    const row = item ? this._allRows().find((r) => rowKey(r) === `${item.type}:${item.id}`) : null;
+    let detail = "";
+    if (row) {
+      const lines = [`<b>${esc(this._day(row.start))} ${esc(this._time(row.start))}–${esc(this._time(row.end))}</b> · ${this._placeLine(row)}`];
+      const kwh = row.type === "missing" ? row.measured : row.billed;
+      if (has(kwh)) lines.push(`${this._num(kwh, 2)} kWh${has(row.measured) && row.type === "charge" ? ` · ${t.measured} ${this._num(row.measured, 2)} kWh` : ""}`);
+      const why = row.type === "missing" ? this._reason(row.item) : this._diagnosisText(row.item);
+      if (why) lines.push(esc(why));
+      detail = `<div class="dialog-item">${lines.map((l) => `<div>${l}</div>`).join("")}</div>`;
+    }
+    return `<div class="backdrop" data-dialog="close">
+      <div class="dialog" role="dialog" aria-modal="true">
+        <div class="dialog-title"><span class="chip" style="--c:${STATE_COLOR[state]}"><ha-icon icon="${STATE_ICON[state]}"></ha-icon>${esc(t.states[state] || state)}</span><span>${t.stateTitle}</span></div>
+        <p>${esc(t.stateHelp[state] || "")}</p>
+        ${detail}
+        <div class="dialog-actions">
+          ${row ? `<button class="primary" data-show-item>${t.showItem}</button>` : ""}
+          <button data-dialog="close">${t.close}</button>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  /** Why a home charge has no measurement (from the diagnosis the integration sends). */
+  _diagnosisText(c) {
+    const t = this._t, dg = c?.diagnosis;
+    if (!dg) return "";
+    const span = (a, b) => `${this._date(a)}–${this._time(b)}`;
+    const window = span(dg.window_start, dg.window_end);
+    const parts = (dg.coverage_gaps || []).map((g) => fill(t.diag_gap, { cp: this._cpName(g.charge_point) || g.charge_point, until: this._date(g.until) }));
+    const sessions = dg.sessions || [];
+    if (!sessions.length) parts.push(fill(t.diag_nothing, { window }));
+    for (const s of sessions) {
+      const head = fill(t.diag_session, { kwh: this._num(s.kwh, 2), time: span(s.start, s.end), cp: this._cpName(s.charge_point) || s.charge_point });
+      const why = s.vehicle === "self" ? fill(t.diag_self_outside, { window })
+        : s.vehicle === "other" ? `${t.diag_other}${s.vehicle_name ? ` (${s.vehicle_name})` : ""}`
+        : t.diag_reason[s.reason] || s.reason;
+      parts.push(`${head}: ${why}`);
+    }
+    return parts.join(" · ");
   }
 
   _header() {
     const d = this._data, t = this._t, v = d.vehicle, state = d.state;
-    const chip = state ? `<span class="chip" style="--c:${STATE_COLOR[state]}"><ha-icon icon="${STATE_ICON[state]}"></ha-icon>${esc(t.states[state] || state)}</span>` : "";
+    const chip = state ? `<button class="chip link" data-dialog="open" title="${esc(t.stateTitle)}" style="--c:${STATE_COLOR[state]}"><ha-icon icon="${STATE_ICON[state]}"></ha-icon>${esc(t.states[state] || state)}<ha-icon class="info" icon="mdi:information-outline"></ha-icon></button>` : "";
     const retired = v.in_portal ? "" : `<span class="chip" style="--c:var(--tdc-muted)">${t.retired}</span>`;
     const meta = [v.manufacturer, v.model, v.fleet].filter(Boolean).map(esc).join(" · ");
     const stamp = d.updated ? `${t.updated} ${this._date(d.updated)}` : "";
@@ -415,7 +537,7 @@ class TronityDriverCard extends HTMLElement {
     const unpaid = this._sums(periodRows.filter((row) => row.unpaid));
     const tronityMissing = periodRows.filter((row) => row.missing);
     const kpis = [
-      this._kpi(t.refund, this._money(p.refund), `${p.home_charges || 0} ${t.homeCharges} · ${p.charges || 0} ${t.chargesCount}`, "var(--tdc-green)", "mdi:cash-refund"),
+      this._kpi(t.refund, this._money(p.refund), `${p.home_charges || 0} ${t.homeCharges} · ${p.charges || 0} ${t.chargesCount}`, "var(--tdc-green)", "mdi:cash-refund", p.home_charges ? "home" : ""),
     ];
     if (d.vehicle.reconciled || unpaid.count) {
       kpis.push(this._kpi(t.billingMissing, `${this._num(unpaid.unpaidKwh, 1)} kWh`,
@@ -562,7 +684,7 @@ class TronityDriverCard extends HTMLElement {
     return rows;
   }
 
-  _periodRows(range = this._range()) { return this._allRows().filter((r) => this._inRange(r.start.slice(0, 7), range)); }
+  _periodRows(range = this._range()) { return this._allRows().filter((r) => this._inRange(ymOf(r.start), range)); }
   _visible(row) { return !(this._hidden || new Set()).has(row.place); }
   _statusOk(row, status = this._statusFilter || "all") { return status === "all" || (status === "unpaid" ? row.unpaid : row.missing); }
 
@@ -689,7 +811,7 @@ class TronityDriverCard extends HTMLElement {
       const when = `<td class="l"><div class="v">${esc(this._day(row.start))}</div><div class="sub">${esc(this._time(row.start))}–${esc(this._time(row.end))}</div>${status}</td>`;
       if (row.type === "missing") {
         const u = row.item;
-        return `<tr class="warn">${when}
+        return `<tr class="warn" data-key="${esc(rowKey(row))}">${when}
           <td class="l">${this._placeLine(row)}<div class="sub wrap">${[this._power(row), esc(this._reason(u))].filter(Boolean).join(" · ")}</div></td>
           <td><div class="v">–</div></td>
           <td><div class="v">${this._num(u.kwh, 2)}</div></td>
@@ -699,7 +821,7 @@ class TronityDriverCard extends HTMLElement {
       }
       if (row.type === "vehicle") {
         const v = row.item;
-        return `<tr class="${row.missing ? "warn amber" : ""}">${when}
+        return `<tr class="${row.missing ? "warn amber" : ""}" data-key="${esc(rowKey(row))}">${when}
           <td class="l">${this._placeLine(row)}<div class="sub wrap">${[this._power(row), esc(this._vehicleReason(v))].filter(Boolean).join(" · ")}</div></td>
           <td><div class="v">${has(v.kwh) ? `≈ ${this._num(v.kwh, 2)}` : "–"}</div>${has(v.kwh) ? `<div class="sub">${t.estimated}</div>` : ""}</td>
           <td><div class="v">${has(row.measured) ? this._num(row.measured, 2) : "–"}</div></td>
@@ -709,8 +831,9 @@ class TronityDriverCard extends HTMLElement {
       }
       const c = row.item, f = this._chargeFigures(c, false);
       const sub = [esc(t.categories[c.category] || c.category), `${c.soc_start ?? "?"}→${c.soc_end ?? "?"} %`, this._power(row)].filter(Boolean).join(" · ");
-      return `<tr class="${c.billing_missing ? "warn" : ""}">${when}
-        <td class="l">${this._placeLine(row)}<div class="sub">${sub}</div></td>
+      const diag = this._diagnosisText(c);
+      return `<tr class="${c.billing_missing ? "warn" : diag ? "warn amber" : ""}" data-key="${esc(rowKey(row))}">${when}
+        <td class="l">${this._placeLine(row)}<div class="sub">${sub}</div>${diag ? `<div class="sub wrap">${esc(diag)}</div>` : ""}</td>
         <td><div class="v">${this._num(c.battery_kwh, 2)}</div></td>
         <td><div class="v">${has(f.measured) ? this._num(f.measured, 2) : "–"}</div>${f.measuredDelta}</td>
         <td><div class="v">${this._num(c.kwh, 2)}</div>${f.billedDelta}</td>
@@ -731,7 +854,7 @@ class TronityDriverCard extends HTMLElement {
       const head = `<div class="tile-head"><b>${esc(this._date(row.start))}</b>${status}</div>`;
       if (row.type === "missing") {
         const u = row.item;
-        return `<div class="tile warn">${head}
+        return `<div class="tile warn" data-key="${esc(rowKey(row))}">${head}
           <div class="tile-place">${this._placeLine(row)}${this._power(row) ? ` · ${this._power(row)}` : ""}</div>
           <div class="figs">${fig(t.vehicleShort, null, "")}${fig(t.measured, u.kwh, "")}${fig(t.billed, 0, has(u.cost) ? `<div class="d neg">−${this._money(u.cost)}</div>` : "")}</div>
           <div class="tile-foot">${esc(this._reason(u))}</div>
@@ -739,20 +862,21 @@ class TronityDriverCard extends HTMLElement {
       }
       if (row.type === "vehicle") {
         const v = row.item;
-        return `<div class="tile ${row.missing ? "warn amber" : ""}">${head}
+        return `<div class="tile ${row.missing ? "warn amber" : ""}" data-key="${esc(rowKey(row))}">${head}
           <div class="tile-place">${this._placeLine(row)}${this._power(row) ? ` · ${this._power(row)}` : ""}</div>
           <div class="figs">${fig(t.vehicleShort, v.kwh, "", has(v.kwh) ? `<em>${t.estimated}</em>` : "")}${fig(t.measured, row.measured, "")}${fig(t.billed, null, has(row.lost) ? `<div class="d neg">−${this._money(row.lost)}</div>` : "")}</div>
           <div class="tile-foot">${esc(this._vehicleReason(v))}</div>
         </div>`;
       }
-      const c = row.item, f = this._chargeFigures(c);
-      return `<div class="tile ${c.billing_missing ? "warn" : ""}">${head}
+      const c = row.item, f = this._chargeFigures(c), diag = this._diagnosisText(c);
+      return `<div class="tile ${c.billing_missing ? "warn" : diag ? "warn amber" : ""}" data-key="${esc(rowKey(row))}">${head}
         <div class="tile-place">${this._placeLine(row)} · ${esc(t.categories[c.category] || c.category)} · ${c.soc_start ?? "?"}→${c.soc_end ?? "?"} %${this._power(row) ? ` · ${this._power(row)}` : ""}</div>
         <div class="figs">
           ${fig(t.vehicleShort, c.battery_kwh, "")}
           ${fig(t.measured, f.measured, f.measuredDelta)}
           ${fig(t.billed, c.kwh, f.billedDelta, has(c.cost) ? `<em>${this._money(c.cost)}</em>` : "")}
         </div>
+        ${diag ? `<div class="tile-foot">${esc(diag)}</div>` : ""}
         ${c.location ? `<div class="tile-foot">${esc(c.location)}</div>` : ""}
       </div>`;
     }).join("")}</div>`;
@@ -948,7 +1072,7 @@ const STYLE = `
     --tdc-muted: var(--secondary-text-color, #8a8a8a);
     --tdc-surface: color-mix(in srgb, var(--primary-text-color, #000) 4%, transparent);
   }
-  ha-card { padding: 16px; overflow: hidden; }
+  ha-card { position: relative; padding: 16px; overflow: hidden; }
   button { font: inherit; }
   .header { display: flex; align-items: center; gap: 12px; }
   .avatar { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none; color: #fff;
@@ -1077,6 +1201,21 @@ const STYLE = `
   .empty { color: var(--tdc-muted); text-align: center; padding: 16px; }
   .chart-empty { padding: 32px; }
   @media (max-width: 460px) { .node-value { font-size: 1.1rem; } .node { padding: 10px; } .flow { gap: 6px; } }
+  .chip.link { border: none; cursor: pointer; }
+  .chip.link:hover { filter: brightness(.95); }
+  .chip .info { --mdc-icon-size: 14px; opacity: .7; }
+  .backdrop { position: absolute; inset: 0; z-index: 5; display: flex; align-items: flex-start; justify-content: center; padding: 56px 12px 12px;
+    background: color-mix(in srgb, var(--card-background-color, #fff) 40%, rgba(0, 0, 0, .45)); }
+  .dialog { width: min(480px, 100%); background: var(--card-background-color, #fff); color: var(--primary-text-color); border-radius: 14px;
+    padding: 16px; box-shadow: 0 8px 32px rgba(0, 0, 0, .3); }
+  .dialog-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 500; }
+  .dialog p { margin: 12px 0; line-height: 1.45; font-size: .9rem; }
+  .dialog-item { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--tdc-surface); font-size: .85rem; line-height: 1.4; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .dialog-actions button { border: none; border-radius: 8px; padding: 8px 14px; cursor: pointer; background: var(--tdc-surface); color: var(--primary-text-color); }
+  .dialog-actions button.primary { background: var(--tdc-primary); color: #fff; }
+  tr.focus, .tile.focus { outline: 2px solid var(--tdc-primary); outline-offset: -2px; }
+
 `;
 
 class TronityDriverCardEditor extends HTMLElement {

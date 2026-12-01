@@ -320,7 +320,13 @@ def test_attribute_session_exclusions():
     assert attribute_session(logged, ["A", "B"]) == (None, "no_evidence")
     assert attribute_session(logged, ["A", "B", "C"], {"C": 0.8}) == ("C", "evidence")
     # a short overlap with a TRONITY charge is not enough
-    assert attribute_session(logged, ["C"], {"C": 0.3}) == (None, "no_evidence")
+    assert attribute_session(logged, ["C"], {"C": 0.3}) == (None, "not_charging")
+    # a single candidate names the rule that ruled it out
+    assert attribute_session(logged, ["A"], {"A": 1.0}) == (None, "discharging")
+    assert attribute_session(logged, ["C"], {"C": 1.0}, {"C": 0.9}) == (None, "charging_elsewhere")
+    away = session(T0, 2, 4.0, signals={"D": CandidateSignals(zone=0.0)})
+    assert attribute_session(away, ["D"], {"D": 1.0}) == (None, "away")
+    assert attribute_session(session(T0, 2, 4.0), ["E"]) == (None, "no_evidence")
 
 
 def test_aggregates_with_price():

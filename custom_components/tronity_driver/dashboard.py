@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from datetime import timedelta
 from typing import Any
 
 import probatio as vol
@@ -13,6 +14,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from .api import ChargeCategory
+from .api.reconcile import ChargeMatch
 from .const import CONF_DEVIATION_PERCENT, CONF_ZONE, DOMAIN
 from .data import (
     TronityConfigEntry,
@@ -101,6 +103,53 @@ def _charge_points(entry: TronityConfigEntry) -> dict[str, dict[str, Any]]:
 def _cp_of(session_id: str | None) -> str | None:
     """Charge point id of a logged session id (``<charge point>:<start>``)."""
     return session_id.split(":", 1)[0] if session_id else None
+
+
+DIAGNOSIS_MARGIN = timedelta(hours=3)
+"""Sessions this close to the matching window of an unmeasured charge are shown as candidates."""
+
+
+def _diagnosis(
+    entry: TronityConfigEntry, match: dict[str, Any], vehicle_id: str, names: dict[str, str]
+) -> dict[str, Any] | None:
+    """Why a home charge has no (or no complete) measurement: window, nearby sessions, coverage."""
+    low = dt_util.parse_datetime(match.get("window_start") or "")
+    high = dt_util.parse_datetime(match.get("window_end") or "")
+    if low is None or high is None:
+        return None
+    runtime = entry.runtime_data
+    result = runtime.reconciliation.data
+    sessions = []
+    for session in result.sessions if result else []:
+        if session.end < low - DIAGNOSIS_MARGIN or session.start > high + DIAGNOSIS_MARGIN:
+            continue
+        owner = None
+        if session.vehicle_id is not None:
+            owner = "self" if session.vehicle_id == vehicle_id else "other"
+        sessions.append(
+            {
+                "charge_point": session.charge_point_id,
+                "start": session.start.isoformat(),
+                "end": session.end.isoformat(),
+                "kwh": _r(session.kwh),
+                "vehicle": owner,
+                "vehicle_name": names.get(session.vehicle_id or ""),
+                "reason": session.reason,
+                "in_window": session.start < high and session.end > low,
+            }
+        )
+    coverage = runtime.reconciliation.coverage
+    gaps = [
+        {"charge_point": cp_id, "until": cov.end.isoformat()}
+        for cp_id, cov in coverage.items()
+        if cov.relevant(low, high) and not cov.covers(low, high)
+    ]
+    return {
+        "window_start": low.isoformat(),
+        "window_end": high.isoformat(),
+        "sessions": sorted(sessions, key=lambda s: s["start"]),
+        "coverage_gaps": gaps,
+    }
 
 
 def _power(kwh: float | None, hours: float | None) -> float | None:
@@ -255,6 +304,7 @@ def build_dashboard(
     }
 
     zones = ha_zones(hass)
+    names = {v.id: v.name for v in data.vehicles.values()}
     recent = []
     for charge in reversed(vehicle_charges[-charges:] if charges else []):
         match = recon_charges.get(charge.id, {})
@@ -296,6 +346,9 @@ def build_dashboard(
                 "deviation_kwh": match.get("delta_kwh"),
                 "deviation_percent": match.get("delta_percent"),
                 "deviation_cost": match.get("delta_cost"),
+                "diagnosis": _diagnosis(entry, match, vehicle.id, names)
+                if match.get("status") in ("tronity_only", "no_data")
+                else None,
             }
         )
 
@@ -349,7 +402,15 @@ def build_dashboard(
                 "since": tracker.session.start.isoformat(),
                 "kwh": _r(tracker.session.kwh),
             }
-    state = result.home_charging_state(vehicle.id)[0] if result else None
+    state, state_match = result.home_charging_state(vehicle.id) if result else (None, None)
+    state_item = None
+    if state_match is not None:
+        state_item = {
+            "type": "charge" if isinstance(state_match, ChargeMatch) else "missing",
+            "id": state_match.charge_id if isinstance(state_match, ChargeMatch) else state_match.session_id,
+            "start": state_match.start.isoformat(),
+            "end": state_match.end.isoformat(),
+        }
     card = data.home_card(vehicle.id)
     mapped = mapping is not None
 
@@ -371,6 +432,7 @@ def build_dashboard(
         "contract_start": since.date().isoformat() if since else None,
         "state": "charging" if live["charging"] else (state.value if state else None),
         "live": live,
+        "state_item": None if live["charging"] else state_item,
         "current_month": month_row(current),
         "previous_month": month_row(month_key(month_start(now, -1))),
         "months": filled,

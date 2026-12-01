@@ -485,34 +485,42 @@ def attribute_session(
     at home is not enough – another car (not in TRONITY) may use the same charge point.
 
     Returns ``(vehicle_id, reason)``; ``vehicle_id`` is ``None`` for sessions of other vehicles or when
-    the evidence is ambiguous.
+    the evidence is ambiguous. With a single candidate that was ruled out, the reason names the rule:
+    ``charging_elsewhere`` (TRONITY charge at another place), ``away`` (zone signal), ``discharging``
+    (state of charge fell) or ``not_charging`` (charging status); otherwise ``no_evidence``.
     """
     tronity_overlap = tronity_overlap or {}
     elsewhere = elsewhere or {}
+    candidates = list(candidates)
     scored: list[tuple[float, str]] = []
+    excluded: list[str] = []
     for vehicle_id in candidates:
         signals = session.signals.get(vehicle_id, CandidateSignals())
         overlap = tronity_overlap.get(vehicle_id, 0.0)
-        if elsewhere.get(vehicle_id, 0.0) >= MIN_TRONITY_OVERLAP:
-            continue  # TRONITY saw the vehicle charging at another place at that time
-        if signals.zone is not None and signals.zone <= 0.0:
-            continue  # known to be elsewhere
-        if signals.soc_delta is not None and signals.soc_delta <= -1.0:
-            continue  # was discharging
         charging = signals.charging is not None and signals.charging > 0.0
         soc_rising = signals.soc_delta is not None and signals.soc_delta >= 1.0
         in_tronity = overlap >= MIN_TRONITY_OVERLAP
-        if signals.charging is not None and signals.charging <= 0.0 and not (soc_rising or in_tronity):
-            continue  # reported "not charging" and nothing else says otherwise
-        if not (charging or soc_rising or in_tronity):
-            continue  # no evidence: probably another vehicle
+        if elsewhere.get(vehicle_id, 0.0) >= MIN_TRONITY_OVERLAP:
+            excluded.append("charging_elsewhere")  # TRONITY saw the vehicle charging at another place
+        elif signals.zone is not None and signals.zone <= 0.0:
+            excluded.append("away")  # known to be elsewhere
+        elif signals.soc_delta is not None and signals.soc_delta <= -1.0:
+            excluded.append("discharging")
+        elif signals.charging is not None and signals.charging <= 0.0 and not (soc_rising or in_tronity):
+            excluded.append("not_charging")  # reported "not charging" and nothing else says otherwise
+        elif not (charging or soc_rising or in_tronity):
+            excluded.append("no_evidence")  # probably another vehicle
+        else:
+            excluded.append("")
+        if excluded[-1]:
+            continue
         score = 3.0 * overlap
         score += 2.0 * (signals.charging or 0.0)
         score += 2.0 if soc_rising else 0.0
         score += 1.0 * (signals.zone or 0.0)
         scored.append((score, vehicle_id))
     if not scored:
-        return None, "no_evidence"
+        return None, excluded[0] if len(candidates) == 1 else "no_evidence"
     if len(scored) == 1:
         return scored[0][1], "evidence"
     scored.sort(reverse=True)

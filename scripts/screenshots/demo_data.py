@@ -75,6 +75,7 @@ def _charge(start: datetime, place: str, kw: float, soc: tuple[int, int]) -> dic
         "deviation_kwh": None,
         "deviation_percent": None,
         "deviation_cost": None,
+        "diagnosis": None,
     }
 
 
@@ -112,6 +113,24 @@ def build() -> dict[str, Any]:
                 for key in ("measured_kwh", "deviation_kwh", "deviation_percent", "deviation_cost"):
                     charge[key] = None
                 charge["status"] = "tronity_only"
+                end = datetime.fromisoformat(charge["end"])
+                charge["diagnosis"] = {
+                    "window_start": (start - timedelta(minutes=10)).isoformat(),
+                    "window_end": (end + timedelta(minutes=10)).isoformat(),
+                    "sessions": [
+                        {
+                            "charge_point": cp,
+                            "start": (start + timedelta(minutes=3)).isoformat(),
+                            "end": (end - timedelta(minutes=30)).isoformat(),
+                            "kwh": _r(measured),
+                            "vehicle": None,
+                            "vehicle_name": None,
+                            "reason": "away",
+                            "in_window": True,
+                        }
+                    ],
+                    "coverage_gaps": [],
+                }
                 charge["measured_kw"] = None
                 charge["power_source"] = "tronity"
                 charge["charge_point"] = None
@@ -176,6 +195,7 @@ def build() -> dict[str, Any]:
     synced = NOW - timedelta(hours=3)
 
     months = _months(charges, unreimbursed, reported)
+    last = next(c for c in reversed(charges) if c["category"] == "home")
     current = _month(NOW)
     previous = _month(NOW.replace(day=1) - timedelta(days=1))
     totals = _totals(months)
@@ -197,6 +217,7 @@ def build() -> dict[str, Any]:
         "contract_start": START.date().isoformat(),
         "state": "ok",
         "live": {"charging": False},
+        "state_item": {"type": "charge", **{k: last[k] for k in ("id", "start", "end")}},
         "current_month": next(m for m in months if m["month"] == current),
         "previous_month": next(m for m in months if m["month"] == previous),
         "months": months,

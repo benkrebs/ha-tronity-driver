@@ -58,6 +58,9 @@ async def test_dashboard(
     assert data["vehicle"]["reconciled"] is True
     assert data["vehicle"]["in_portal"] is True
     assert data["state"] == "deviation"
+    # the popup of the status chip jumps to the latest home charge
+    assert data["state_item"]["type"] == "charge"
+    assert data["state_item"]["id"] in {c["id"] for c in data["charges"]}
     assert data["tariff"] == 0.34
     month = data["current_month"]
     assert month["month"] == "2026-11"
@@ -77,6 +80,16 @@ async def test_dashboard(
     assert len(data["charges"]) == 5
     assert data["charges"][0]["start"] > data["charges"][-1]["start"]
     assert data["not_reimbursed"][0]["kwh"] == pytest.approx(6.0)
+    # measured home charges carry no diagnosis; unmeasured ones explain the window and nearby sessions
+    assert all(c["diagnosis"] is None for c in data["charges"] if c["status"] in ("ok", "deviation"))
+    everything = await _dashboard(hass_ws_client, hass, vin=VIN, months=0, charges=500)
+    unmeasured = [c for c in everything["charges"] if c["status"] == "tronity_only"]
+    assert unmeasured
+    diagnosis = unmeasured[0]["diagnosis"]
+    assert diagnosis["window_start"] <= unmeasured[0]["start"]
+    assert diagnosis["window_end"] >= unmeasured[0]["end"]
+    assert isinstance(diagnosis["sessions"], list)
+    assert diagnosis["coverage_gaps"] == []
     assert data["totals"]["refund"] == pytest.approx(24.37, abs=0.01)
     assert data["totals"]["since"] == "2026-10"
 

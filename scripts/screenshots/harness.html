@@ -55,6 +55,12 @@
   if (q.get("theme") === "dark") document.body.classList.add("dark");
   if (q.get("width")) document.documentElement.style.setProperty("--w", `${q.get("width")}px`);
   const data = await (await fetch("demo.json")).json();
+  if (q.get("state")) {
+    // show the status popup for another state (latest charge of that status)
+    data.state = q.get("state");
+    const item = data.charges.find((c) => c.status === data.state);
+    if (item) data.state_item = { type: "charge", id: item.id, start: item.start, end: item.end };
+  }
   // the card works with local time; freeze "now" to the demo date
   const RealDate = Date, now = new RealDate(data.updated).getTime();
   globalThis.Date = class extends RealDate {

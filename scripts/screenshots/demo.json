@@ -18,6 +18,12 @@
  "live": {
   "charging": false
  },
+ "state_item": {
+  "type": "charge",
+  "id": "6a0a2bb2b9b7c84790482a0f",
+  "start": "2026-11-26T18:10:00+00:00",
+  "end": "2026-11-26T20:56:19.532328+00:00"
+ },
  "current_month": {
   "month": "2026-11",
   "charges": 18,
@@ -533,7 +539,8 @@
    "measured_kwh": 31.137,
    "deviation_kwh": 1.49,
    "deviation_percent": 4.78,
-   "deviation_cost": 0.45
+   "deviation_cost": 0.45,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -560,7 +567,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -587,7 +595,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -614,7 +623,8 @@
    "measured_kwh": 28.609,
    "deviation_kwh": 3.366,
    "deviation_percent": 11.77,
-   "deviation_cost": 1.01
+   "deviation_cost": 1.01,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -641,7 +651,8 @@
    "measured_kwh": 35.536,
    "deviation_kwh": 2.305,
    "deviation_percent": 6.48,
-   "deviation_cost": 0.69
+   "deviation_cost": 0.69,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -668,7 +679,8 @@
    "measured_kwh": 31.481,
    "deviation_kwh": 2.465,
    "deviation_percent": 7.83,
-   "deviation_cost": 0.74
+   "deviation_cost": 0.74,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -695,7 +707,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -722,7 +735,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -749,7 +763,8 @@
    "measured_kwh": 28.15,
    "deviation_kwh": 1.565,
    "deviation_percent": 5.56,
-   "deviation_cost": 0.47
+   "deviation_cost": 0.47,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -776,7 +791,8 @@
    "measured_kwh": 23.623,
    "deviation_kwh": 2.473,
    "deviation_percent": 10.47,
-   "deviation_cost": 0.74
+   "deviation_cost": 0.74,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -803,7 +819,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -830,7 +847,8 @@
    "measured_kwh": 17.54,
    "deviation_kwh": 1.863,
    "deviation_percent": 10.62,
-   "deviation_cost": 0.56
+   "deviation_cost": 0.56,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -857,7 +875,8 @@
    "measured_kwh": 34.716,
    "deviation_kwh": 1.517,
    "deviation_percent": 4.37,
-   "deviation_cost": 0.46
+   "deviation_cost": 0.46,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -884,7 +903,8 @@
    "measured_kwh": 27.244,
    "deviation_kwh": 1.453,
    "deviation_percent": 5.33,
-   "deviation_cost": 0.44
+   "deviation_cost": 0.44,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -911,7 +931,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -938,7 +959,8 @@
    "measured_kwh": 43.193,
    "deviation_kwh": 1.361,
    "deviation_percent": 3.15,
-   "deviation_cost": 0.41
+   "deviation_cost": 0.41,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -965,7 +987,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -992,7 +1015,8 @@
    "measured_kwh": 22.039,
    "deviation_kwh": 1.917,
    "deviation_percent": 8.7,
-   "deviation_cost": 0.58
+   "deviation_cost": 0.58,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1019,7 +1043,8 @@
    "measured_kwh": 22.0,
    "deviation_kwh": 1.068,
    "deviation_percent": 4.85,
-   "deviation_cost": 0.32
+   "deviation_cost": 0.32,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -1046,7 +1071,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1073,7 +1099,8 @@
    "measured_kwh": 33.564,
    "deviation_kwh": -4.331,
    "deviation_percent": -12.9,
-   "deviation_cost": -1.3
+   "deviation_cost": -1.3,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -1100,7 +1127,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1127,7 +1155,8 @@
    "measured_kwh": 36.153,
    "deviation_kwh": 4.201,
    "deviation_percent": 11.62,
-   "deviation_cost": 1.26
+   "deviation_cost": 1.26,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1154,7 +1183,8 @@
    "measured_kwh": 28.162,
    "deviation_kwh": 1.416,
    "deviation_percent": 5.03,
-   "deviation_cost": 0.42
+   "deviation_cost": 0.42,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -1181,7 +1211,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1208,7 +1239,8 @@
    "measured_kwh": 25.314,
    "deviation_kwh": 2.396,
    "deviation_percent": 9.46,
-   "deviation_cost": 0.72
+   "deviation_cost": 0.72,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -1235,7 +1267,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1262,7 +1295,24 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": {
+    "window_start": "2026-10-15T18:20:00+00:00",
+    "window_end": "2026-10-15T21:58:37.743057+00:00",
+    "sessions": [
+     {
+      "charge_point": "wallbox",
+      "start": "2026-10-15T18:33:00+00:00",
+      "end": "2026-10-15T21:18:37.743057+00:00",
+      "kwh": 35.839,
+      "vehicle": null,
+      "vehicle_name": null,
+      "reason": "away",
+      "in_window": true
+     }
+    ],
+    "coverage_gaps": []
+   }
   },
   {
    "place": "work",
@@ -1289,7 +1339,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1316,7 +1367,8 @@
    "measured_kwh": 35.392,
    "deviation_kwh": 1.616,
    "deviation_percent": 4.57,
-   "deviation_cost": 0.48
+   "deviation_cost": 0.48,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1343,7 +1395,8 @@
    "measured_kwh": 24.556,
    "deviation_kwh": 2.049,
    "deviation_percent": 8.34,
-   "deviation_cost": 0.61
+   "deviation_cost": 0.61,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1370,7 +1423,8 @@
    "measured_kwh": 33.403,
    "deviation_kwh": 2.105,
    "deviation_percent": 6.3,
-   "deviation_cost": 0.63
+   "deviation_cost": 0.63,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1397,7 +1451,8 @@
    "measured_kwh": 17.987,
    "deviation_kwh": 1.625,
    "deviation_percent": 9.04,
-   "deviation_cost": 0.49
+   "deviation_cost": 0.49,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -1424,7 +1479,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1451,7 +1507,24 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": {
+    "window_start": "2026-10-01T18:04:00+00:00",
+    "window_end": "2026-10-01T21:04:38.383703+00:00",
+    "sessions": [
+     {
+      "charge_point": "wallbox",
+      "start": "2026-10-01T18:17:00+00:00",
+      "end": "2026-10-01T20:24:38.383703+00:00",
+      "kwh": 30.317,
+      "vehicle": null,
+      "vehicle_name": null,
+      "reason": "away",
+      "in_window": true
+     }
+    ],
+    "coverage_gaps": []
+   }
   },
   {
    "place": "work",
@@ -1478,7 +1551,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1505,7 +1579,8 @@
    "measured_kwh": 42.406,
    "deviation_kwh": 4.166,
    "deviation_percent": 9.82,
-   "deviation_cost": 1.25
+   "deviation_cost": 1.25,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1532,7 +1607,8 @@
    "measured_kwh": 26.38,
    "deviation_kwh": 0.919,
    "deviation_percent": 3.48,
-   "deviation_cost": 0.28
+   "deviation_cost": 0.28,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -1559,7 +1635,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1586,7 +1663,8 @@
    "measured_kwh": 20.571,
    "deviation_kwh": 1.805,
    "deviation_percent": 8.77,
-   "deviation_cost": 0.54
+   "deviation_cost": 0.54,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -1613,7 +1691,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -1640,7 +1719,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1667,7 +1747,8 @@
    "measured_kwh": 24.429,
    "deviation_kwh": 1.574,
    "deviation_percent": 6.44,
-   "deviation_cost": 0.47
+   "deviation_cost": 0.47,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1694,7 +1775,8 @@
    "measured_kwh": 26.597,
    "deviation_kwh": 1.469,
    "deviation_percent": 5.52,
-   "deviation_cost": 0.44
+   "deviation_cost": 0.44,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -1721,7 +1803,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1748,7 +1831,8 @@
    "measured_kwh": 41.171,
    "deviation_kwh": -6.545,
    "deviation_percent": -15.9,
-   "deviation_cost": -1.96
+   "deviation_cost": -1.96,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1775,7 +1859,8 @@
    "measured_kwh": 18.86,
    "deviation_kwh": -2.813,
    "deviation_percent": -14.91,
-   "deviation_cost": -0.84
+   "deviation_cost": -0.84,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1802,7 +1887,8 @@
    "measured_kwh": 29.65,
    "deviation_kwh": 1.829,
    "deviation_percent": 6.17,
-   "deviation_cost": 0.55
+   "deviation_cost": 0.55,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1829,7 +1915,8 @@
    "measured_kwh": 24.544,
    "deviation_kwh": -2.774,
    "deviation_percent": -11.3,
-   "deviation_cost": -0.83
+   "deviation_cost": -0.83,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -1856,7 +1943,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1883,7 +1971,8 @@
    "measured_kwh": 26.08,
    "deviation_kwh": -2.726,
    "deviation_percent": -10.45,
-   "deviation_cost": -0.82
+   "deviation_cost": -0.82,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -1910,7 +1999,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -1937,7 +2027,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1964,7 +2055,8 @@
    "measured_kwh": 29.236,
    "deviation_kwh": 2.269,
    "deviation_percent": 7.76,
-   "deviation_cost": 0.68
+   "deviation_cost": 0.68,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -1991,7 +2083,8 @@
    "measured_kwh": 19.818,
    "deviation_kwh": 1.135,
    "deviation_percent": 5.72,
-   "deviation_cost": 0.34
+   "deviation_cost": 0.34,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -2018,7 +2111,8 @@
    "measured_kwh": 21.031,
    "deviation_kwh": 1.457,
    "deviation_percent": 6.93,
-   "deviation_cost": 0.44
+   "deviation_cost": 0.44,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -2045,7 +2139,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -2072,7 +2167,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -2099,7 +2195,8 @@
    "measured_kwh": 28.083,
    "deviation_kwh": -2.955,
    "deviation_percent": -10.52,
-   "deviation_cost": -0.89
+   "deviation_cost": -0.89,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -2126,7 +2223,8 @@
    "measured_kwh": 25.088,
    "deviation_kwh": 1.223,
    "deviation_percent": 4.87,
-   "deviation_cost": 0.37
+   "deviation_cost": 0.37,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -2153,7 +2251,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -2180,7 +2279,8 @@
    "measured_kwh": 20.63,
    "deviation_kwh": 0.958,
    "deviation_percent": 4.64,
-   "deviation_cost": 0.29
+   "deviation_cost": 0.29,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -2207,7 +2307,8 @@
    "measured_kwh": 32.483,
    "deviation_kwh": 1.691,
    "deviation_percent": 5.21,
-   "deviation_cost": 0.51
+   "deviation_cost": 0.51,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -2234,7 +2335,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -2261,7 +2363,8 @@
    "measured_kwh": 18.568,
    "deviation_kwh": 1.724,
    "deviation_percent": 9.29,
-   "deviation_cost": 0.52
+   "deviation_cost": 0.52,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -2288,7 +2391,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -2315,7 +2419,8 @@
    "measured_kwh": 33.106,
    "deviation_kwh": 2.387,
    "deviation_percent": 7.21,
-   "deviation_cost": 0.72
+   "deviation_cost": 0.72,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -2342,7 +2447,8 @@
    "measured_kwh": 35.874,
    "deviation_kwh": 1.109,
    "deviation_percent": 3.09,
-   "deviation_cost": 0.33
+   "deviation_cost": 0.33,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -2369,7 +2475,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -2396,7 +2503,8 @@
    "measured_kwh": 28.372,
    "deviation_kwh": 3.113,
    "deviation_percent": 10.97,
-   "deviation_cost": 0.93
+   "deviation_cost": 0.93,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -2423,7 +2531,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -2450,7 +2559,8 @@
    "measured_kwh": 27.26,
    "deviation_kwh": 1.626,
    "deviation_percent": 5.97,
-   "deviation_cost": 0.49
+   "deviation_cost": 0.49,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -2477,7 +2587,8 @@
    "measured_kwh": 34.818,
    "deviation_kwh": 2.551,
    "deviation_percent": 7.33,
-   "deviation_cost": 0.77
+   "deviation_cost": 0.77,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -2504,7 +2615,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -2531,7 +2643,8 @@
    "measured_kwh": 37.676,
    "deviation_kwh": 4.423,
    "deviation_percent": 11.74,
-   "deviation_cost": 1.33
+   "deviation_cost": 1.33,
+   "diagnosis": null
   },
   {
    "place": "other",
@@ -2558,7 +2671,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -2585,7 +2699,8 @@
    "measured_kwh": 19.374,
    "deviation_kwh": 1.881,
    "deviation_percent": 9.71,
-   "deviation_cost": 0.56
+   "deviation_cost": 0.56,
+   "diagnosis": null
   },
   {
    "place": "other",
@@ -2612,7 +2727,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -2639,7 +2755,8 @@
    "measured_kwh": 30.766,
    "deviation_kwh": 1.521,
    "deviation_percent": 4.94,
-   "deviation_cost": 0.46
+   "deviation_cost": 0.46,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -2666,7 +2783,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -2693,7 +2811,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -2720,7 +2839,8 @@
    "measured_kwh": 29.483,
    "deviation_kwh": -3.31,
    "deviation_percent": -11.23,
-   "deviation_cost": -0.99
+   "deviation_cost": -0.99,
+   "diagnosis": null
   },
   {
    "place": "other",
@@ -2747,7 +2867,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -2774,7 +2895,8 @@
    "measured_kwh": 40.902,
    "deviation_kwh": -6.32,
    "deviation_percent": -15.45,
-   "deviation_cost": -1.9
+   "deviation_cost": -1.9,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -2801,7 +2923,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -2828,7 +2951,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -2855,7 +2979,8 @@
    "measured_kwh": 32.178,
    "deviation_kwh": 3.224,
    "deviation_percent": 10.02,
-   "deviation_cost": 0.97
+   "deviation_cost": 0.97,
+   "diagnosis": null
   },
   {
    "place": "other",
@@ -2882,7 +3007,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "other",
@@ -2909,7 +3035,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -2936,7 +3063,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -2963,7 +3091,8 @@
    "measured_kwh": 33.33,
    "deviation_kwh": 3.341,
    "deviation_percent": 10.03,
-   "deviation_cost": 1.0
+   "deviation_cost": 1.0,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -2990,7 +3119,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -3017,7 +3147,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3044,7 +3175,8 @@
    "measured_kwh": 20.699,
    "deviation_kwh": -2.58,
    "deviation_percent": -12.46,
-   "deviation_cost": -0.77
+   "deviation_cost": -0.77,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3071,7 +3203,8 @@
    "measured_kwh": 26.456,
    "deviation_kwh": 1.943,
    "deviation_percent": 7.34,
-   "deviation_cost": 0.58
+   "deviation_cost": 0.58,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -3098,7 +3231,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3125,7 +3259,8 @@
    "measured_kwh": 28.207,
    "deviation_kwh": 1.927,
    "deviation_percent": 6.83,
-   "deviation_cost": 0.58
+   "deviation_cost": 0.58,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -3152,7 +3287,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3179,7 +3315,8 @@
    "measured_kwh": 21.076,
    "deviation_kwh": 1.603,
    "deviation_percent": 7.61,
-   "deviation_cost": 0.48
+   "deviation_cost": 0.48,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -3206,7 +3343,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3233,7 +3371,24 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": {
+    "window_start": "2026-06-25T20:00:00+00:00",
+    "window_end": "2026-06-25T23:25:04.987093+00:00",
+    "sessions": [
+     {
+      "charge_point": "wallbox",
+      "start": "2026-06-25T20:13:00+00:00",
+      "end": "2026-06-25T22:45:04.987093+00:00",
+      "kwh": 33.413,
+      "vehicle": null,
+      "vehicle_name": null,
+      "reason": "away",
+      "in_window": true
+     }
+    ],
+    "coverage_gaps": []
+   }
   },
   {
    "place": "work",
@@ -3260,7 +3415,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3287,7 +3443,8 @@
    "measured_kwh": 30.407,
    "deviation_kwh": -3.297,
    "deviation_percent": -10.84,
-   "deviation_cost": -0.99
+   "deviation_cost": -0.99,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3314,7 +3471,8 @@
    "measured_kwh": 30.725,
    "deviation_kwh": 2.795,
    "deviation_percent": 9.1,
-   "deviation_cost": 0.84
+   "deviation_cost": 0.84,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -3341,7 +3499,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3368,7 +3527,8 @@
    "measured_kwh": 29.57,
    "deviation_kwh": 1.203,
    "deviation_percent": 4.07,
-   "deviation_cost": 0.36
+   "deviation_cost": 0.36,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -3395,7 +3555,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3422,7 +3583,8 @@
    "measured_kwh": 32.243,
    "deviation_kwh": 1.061,
    "deviation_percent": 3.29,
-   "deviation_cost": 0.32
+   "deviation_cost": 0.32,
+   "diagnosis": null
   },
   {
    "place": "other",
@@ -3449,7 +3611,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3476,7 +3639,8 @@
    "measured_kwh": 29.902,
    "deviation_kwh": 1.077,
    "deviation_percent": 3.6,
-   "deviation_cost": 0.32
+   "deviation_cost": 0.32,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3503,7 +3667,8 @@
    "measured_kwh": 31.762,
    "deviation_kwh": 1.002,
    "deviation_percent": 3.16,
-   "deviation_cost": 0.3
+   "deviation_cost": 0.3,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -3530,7 +3695,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3557,7 +3723,8 @@
    "measured_kwh": 30.375,
    "deviation_kwh": 2.192,
    "deviation_percent": 7.22,
-   "deviation_cost": 0.66
+   "deviation_cost": 0.66,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3584,7 +3751,8 @@
    "measured_kwh": 20.834,
    "deviation_kwh": 0.599,
    "deviation_percent": 2.88,
-   "deviation_cost": 0.18
+   "deviation_cost": 0.18,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3611,7 +3779,8 @@
    "measured_kwh": 26.557,
    "deviation_kwh": 2.237,
    "deviation_percent": 8.42,
-   "deviation_cost": 0.67
+   "deviation_cost": 0.67,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -3638,7 +3807,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -3665,7 +3835,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3692,7 +3863,8 @@
    "measured_kwh": 35.214,
    "deviation_kwh": 3.134,
    "deviation_percent": 8.9,
-   "deviation_cost": 0.94
+   "deviation_cost": 0.94,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3719,7 +3891,8 @@
    "measured_kwh": 27.495,
    "deviation_kwh": -2.836,
    "deviation_percent": -10.32,
-   "deviation_cost": -0.85
+   "deviation_cost": -0.85,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -3746,7 +3919,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3773,7 +3947,8 @@
    "measured_kwh": 38.148,
    "deviation_kwh": -4.519,
    "deviation_percent": -11.85,
-   "deviation_cost": -1.36
+   "deviation_cost": -1.36,
+   "diagnosis": null
   },
   {
    "place": "other",
@@ -3800,7 +3975,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -3827,7 +4003,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3854,7 +4031,8 @@
    "measured_kwh": 26.966,
    "deviation_kwh": 2.885,
    "deviation_percent": 10.7,
-   "deviation_cost": 0.87
+   "deviation_cost": 0.87,
+   "diagnosis": null
   },
   {
    "place": "other",
@@ -3881,7 +4059,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3908,7 +4087,8 @@
    "measured_kwh": 35.311,
    "deviation_kwh": 1.476,
    "deviation_percent": 4.18,
-   "deviation_cost": 0.44
+   "deviation_cost": 0.44,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -3935,7 +4115,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -3962,7 +4143,8 @@
    "measured_kwh": 37.41,
    "deviation_kwh": 3.615,
    "deviation_percent": 9.66,
-   "deviation_cost": 1.08
+   "deviation_cost": 1.08,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -3989,7 +4171,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4016,7 +4199,8 @@
    "measured_kwh": 38.856,
    "deviation_kwh": 1.977,
    "deviation_percent": 5.09,
-   "deviation_cost": 0.59
+   "deviation_cost": 0.59,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4043,7 +4227,8 @@
    "measured_kwh": 32.783,
    "deviation_kwh": 1.987,
    "deviation_percent": 6.06,
-   "deviation_cost": 0.6
+   "deviation_cost": 0.6,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4070,7 +4255,8 @@
    "measured_kwh": 22.01,
    "deviation_kwh": 1.423,
    "deviation_percent": 6.47,
-   "deviation_cost": 0.43
+   "deviation_cost": 0.43,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -4097,7 +4283,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4124,7 +4311,8 @@
    "measured_kwh": 26.373,
    "deviation_kwh": 3.209,
    "deviation_percent": 12.17,
-   "deviation_cost": 0.96
+   "deviation_cost": 0.96,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -4151,7 +4339,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4178,7 +4367,8 @@
    "measured_kwh": 24.927,
    "deviation_kwh": 1.851,
    "deviation_percent": 7.43,
-   "deviation_cost": 0.56
+   "deviation_cost": 0.56,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4205,7 +4395,8 @@
    "measured_kwh": 23.411,
    "deviation_kwh": 1.626,
    "deviation_percent": 6.94,
-   "deviation_cost": 0.49
+   "deviation_cost": 0.49,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -4232,7 +4423,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4259,7 +4451,8 @@
    "measured_kwh": 20.654,
    "deviation_kwh": -2.892,
    "deviation_percent": -14.0,
-   "deviation_cost": -0.87
+   "deviation_cost": -0.87,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -4286,7 +4479,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -4313,7 +4507,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4340,7 +4535,8 @@
    "measured_kwh": 33.555,
    "deviation_kwh": 1.578,
    "deviation_percent": 4.7,
-   "deviation_cost": 0.47
+   "deviation_cost": 0.47,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -4367,7 +4563,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4394,7 +4591,8 @@
    "measured_kwh": 20.547,
    "deviation_kwh": 1.225,
    "deviation_percent": 5.96,
-   "deviation_cost": 0.37
+   "deviation_cost": 0.37,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -4421,7 +4619,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -4448,7 +4647,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4475,7 +4675,8 @@
    "measured_kwh": 19.678,
    "deviation_kwh": 1.424,
    "deviation_percent": 7.24,
-   "deviation_cost": 0.43
+   "deviation_cost": 0.43,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4502,7 +4703,8 @@
    "measured_kwh": 33.171,
    "deviation_kwh": 2.932,
    "deviation_percent": 8.84,
-   "deviation_cost": 0.88
+   "deviation_cost": 0.88,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -4529,7 +4731,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4556,7 +4759,8 @@
    "measured_kwh": 30.192,
    "deviation_kwh": 2.375,
    "deviation_percent": 7.87,
-   "deviation_cost": 0.71
+   "deviation_cost": 0.71,
+   "diagnosis": null
   },
   {
    "place": "other",
@@ -4583,7 +4787,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -4610,7 +4815,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4637,7 +4843,8 @@
    "measured_kwh": 28.679,
    "deviation_kwh": 2.105,
    "deviation_percent": 7.34,
-   "deviation_cost": 0.63
+   "deviation_cost": 0.63,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4664,7 +4871,8 @@
    "measured_kwh": 27.672,
    "deviation_kwh": 2.148,
    "deviation_percent": 7.76,
-   "deviation_cost": 0.64
+   "deviation_cost": 0.64,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4691,7 +4899,8 @@
    "measured_kwh": 37.665,
    "deviation_kwh": 4.316,
    "deviation_percent": 11.46,
-   "deviation_cost": 1.29
+   "deviation_cost": 1.29,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -4718,7 +4927,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4745,7 +4955,8 @@
    "measured_kwh": 22.767,
    "deviation_kwh": 1.341,
    "deviation_percent": 5.89,
-   "deviation_cost": 0.4
+   "deviation_cost": 0.4,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4772,7 +4983,8 @@
    "measured_kwh": 22.982,
    "deviation_kwh": 0.733,
    "deviation_percent": 3.19,
-   "deviation_cost": 0.22
+   "deviation_cost": 0.22,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -4799,7 +5011,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4826,7 +5039,8 @@
    "measured_kwh": 32.102,
    "deviation_kwh": 1.412,
    "deviation_percent": 4.4,
-   "deviation_cost": 0.42
+   "deviation_cost": 0.42,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4853,7 +5067,8 @@
    "measured_kwh": 30.001,
    "deviation_kwh": 0.225,
    "deviation_percent": 0.75,
-   "deviation_cost": 0.07
+   "deviation_cost": 0.07,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -4880,7 +5095,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "other",
@@ -4907,7 +5123,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -4934,7 +5151,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -4961,7 +5179,8 @@
    "measured_kwh": 36.703,
    "deviation_kwh": 0.146,
    "deviation_percent": 0.4,
-   "deviation_cost": 0.04
+   "deviation_cost": 0.04,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -4988,7 +5207,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5015,7 +5235,8 @@
    "measured_kwh": 27.54,
    "deviation_kwh": 0.784,
    "deviation_percent": 2.85,
-   "deviation_cost": 0.24
+   "deviation_cost": 0.24,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5042,7 +5263,8 @@
    "measured_kwh": 19.452,
    "deviation_kwh": 0.474,
    "deviation_percent": 2.44,
-   "deviation_cost": 0.14
+   "deviation_cost": 0.14,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -5069,7 +5291,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5096,7 +5319,8 @@
    "measured_kwh": 26.38,
    "deviation_kwh": -0.239,
    "deviation_percent": -0.91,
-   "deviation_cost": -0.07
+   "deviation_cost": -0.07,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -5123,7 +5347,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5150,7 +5375,8 @@
    "measured_kwh": 31.588,
    "deviation_kwh": -3.257,
    "deviation_percent": -10.31,
-   "deviation_cost": -0.98
+   "deviation_cost": -0.98,
+   "diagnosis": null
   },
   {
    "place": "other",
@@ -5177,7 +5403,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5204,7 +5431,8 @@
    "measured_kwh": 19.62,
    "deviation_kwh": 0.606,
    "deviation_percent": 3.09,
-   "deviation_cost": 0.18
+   "deviation_cost": 0.18,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -5231,7 +5459,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5258,7 +5487,8 @@
    "measured_kwh": 24.015,
    "deviation_kwh": 1.514,
    "deviation_percent": 6.3,
-   "deviation_cost": 0.45
+   "deviation_cost": 0.45,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5285,7 +5515,8 @@
    "measured_kwh": 34.015,
    "deviation_kwh": 1.839,
    "deviation_percent": 5.41,
-   "deviation_cost": 0.55
+   "deviation_cost": 0.55,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -5312,7 +5543,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5339,7 +5571,8 @@
    "measured_kwh": 22.095,
    "deviation_kwh": 0.106,
    "deviation_percent": 0.48,
-   "deviation_cost": 0.03
+   "deviation_cost": 0.03,
+   "diagnosis": null
   },
   {
    "place": "other",
@@ -5366,7 +5599,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -5393,7 +5627,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5420,7 +5655,8 @@
    "measured_kwh": 30.8,
    "deviation_kwh": -3.586,
    "deviation_percent": -11.64,
-   "deviation_cost": -1.08
+   "deviation_cost": -1.08,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5447,7 +5683,8 @@
    "measured_kwh": 32.639,
    "deviation_kwh": -3.825,
    "deviation_percent": -11.72,
-   "deviation_cost": -1.15
+   "deviation_cost": -1.15,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5474,7 +5711,8 @@
    "measured_kwh": 42.51,
    "deviation_kwh": 1.892,
    "deviation_percent": 4.45,
-   "deviation_cost": 0.57
+   "deviation_cost": 0.57,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -5501,7 +5739,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5528,7 +5767,8 @@
    "measured_kwh": 23.149,
    "deviation_kwh": 0.608,
    "deviation_percent": 2.63,
-   "deviation_cost": 0.18
+   "deviation_cost": 0.18,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5555,7 +5795,8 @@
    "measured_kwh": 28.454,
    "deviation_kwh": 1.123,
    "deviation_percent": 3.95,
-   "deviation_cost": 0.34
+   "deviation_cost": 0.34,
+   "diagnosis": null
   },
   {
    "place": "other",
@@ -5582,7 +5823,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -5609,7 +5851,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5636,7 +5879,8 @@
    "measured_kwh": 23.165,
    "deviation_kwh": -3.678,
    "deviation_percent": -15.88,
-   "deviation_cost": -1.1
+   "deviation_cost": -1.1,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5663,7 +5907,8 @@
    "measured_kwh": 19.427,
    "deviation_kwh": -0.252,
    "deviation_percent": -1.3,
-   "deviation_cost": -0.08
+   "deviation_cost": -0.08,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -5690,7 +5935,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5717,7 +5963,8 @@
    "measured_kwh": 30.224,
    "deviation_kwh": 0.057,
    "deviation_percent": 0.19,
-   "deviation_cost": 0.02
+   "deviation_cost": 0.02,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -5744,7 +5991,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -5771,7 +6019,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5798,7 +6047,8 @@
    "measured_kwh": 27.725,
    "deviation_kwh": -0.062,
    "deviation_percent": -0.22,
-   "deviation_cost": -0.02
+   "deviation_cost": -0.02,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5825,7 +6075,8 @@
    "measured_kwh": 20.793,
    "deviation_kwh": 0.805,
    "deviation_percent": 3.87,
-   "deviation_cost": 0.24
+   "deviation_cost": 0.24,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -5852,7 +6103,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -5879,7 +6131,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5906,7 +6159,8 @@
    "measured_kwh": 20.818,
    "deviation_kwh": 0.932,
    "deviation_percent": 4.48,
-   "deviation_cost": 0.28
+   "deviation_cost": 0.28,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -5933,7 +6187,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -5960,7 +6215,8 @@
    "measured_kwh": 36.608,
    "deviation_kwh": 0.852,
    "deviation_percent": 2.33,
-   "deviation_cost": 0.26
+   "deviation_cost": 0.26,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -5987,7 +6243,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -6014,7 +6271,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -6041,7 +6299,8 @@
    "measured_kwh": 18.743,
    "deviation_kwh": 0.908,
    "deviation_percent": 4.84,
-   "deviation_cost": 0.27
+   "deviation_cost": 0.27,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -6068,7 +6327,8 @@
    "measured_kwh": 36.32,
    "deviation_kwh": 1.404,
    "deviation_percent": 3.86,
-   "deviation_cost": 0.42
+   "deviation_cost": 0.42,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -6095,7 +6355,24 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": {
+    "window_start": "2026-01-12T20:01:00+00:00",
+    "window_end": "2026-01-13T11:48:32.429914+00:00",
+    "sessions": [
+     {
+      "charge_point": "shelly",
+      "start": "2026-01-12T20:14:00+00:00",
+      "end": "2026-01-13T11:08:32.429914+00:00",
+      "kwh": 37.093,
+      "vehicle": null,
+      "vehicle_name": null,
+      "reason": "away",
+      "in_window": true
+     }
+    ],
+    "coverage_gaps": []
+   }
   },
   {
    "place": "other",
@@ -6122,7 +6399,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -6149,7 +6427,8 @@
    "measured_kwh": 36.151,
    "deviation_kwh": 2.093,
    "deviation_percent": 5.79,
-   "deviation_cost": 0.63
+   "deviation_cost": 0.63,
+   "diagnosis": null
   },
   {
    "place": "other",
@@ -6176,7 +6455,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -6203,7 +6483,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -6230,7 +6511,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -6257,7 +6539,8 @@
    "measured_kwh": 25.654,
    "deviation_kwh": 0.582,
    "deviation_percent": 2.27,
-   "deviation_cost": 0.17
+   "deviation_cost": 0.17,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -6284,7 +6567,8 @@
    "measured_kwh": 22.051,
    "deviation_kwh": 0.362,
    "deviation_percent": 1.64,
-   "deviation_cost": 0.11
+   "deviation_cost": 0.11,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -6311,7 +6595,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -6338,7 +6623,8 @@
    "measured_kwh": 25.692,
    "deviation_kwh": 0.557,
    "deviation_percent": 2.17,
-   "deviation_cost": 0.17
+   "deviation_cost": 0.17,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -6365,7 +6651,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -6392,7 +6679,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -6419,7 +6707,8 @@
    "measured_kwh": 28.146,
    "deviation_kwh": 1.972,
    "deviation_percent": 7.01,
-   "deviation_cost": 0.59
+   "deviation_cost": 0.59,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -6446,7 +6735,8 @@
    "measured_kwh": 22.76,
    "deviation_kwh": 0.951,
    "deviation_percent": 4.18,
-   "deviation_cost": 0.29
+   "deviation_cost": 0.29,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -6473,7 +6763,24 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": {
+    "window_start": "2025-12-25T19:38:00+00:00",
+    "window_end": "2025-12-26T08:22:30.437692+00:00",
+    "sessions": [
+     {
+      "charge_point": "shelly",
+      "start": "2025-12-25T19:51:00+00:00",
+      "end": "2025-12-26T07:42:30.437692+00:00",
+      "kwh": 29.878,
+      "vehicle": null,
+      "vehicle_name": null,
+      "reason": "away",
+      "in_window": true
+     }
+    ],
+    "coverage_gaps": []
+   }
   },
   {
    "place": "work",
@@ -6500,7 +6807,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -6527,7 +6835,8 @@
    "measured_kwh": 19.835,
    "deviation_kwh": 0.316,
    "deviation_percent": 1.59,
-   "deviation_cost": 0.09
+   "deviation_cost": 0.09,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -6554,7 +6863,8 @@
    "measured_kwh": 27.905,
    "deviation_kwh": -2.903,
    "deviation_percent": -10.4,
-   "deviation_cost": -0.87
+   "deviation_cost": -0.87,
+   "diagnosis": null
   },
   {
    "place": "other",
@@ -6581,7 +6891,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -6608,7 +6919,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -6635,7 +6947,8 @@
    "measured_kwh": 32.465,
    "deviation_kwh": -5.159,
    "deviation_percent": -15.89,
-   "deviation_cost": -1.55
+   "deviation_cost": -1.55,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -6662,7 +6975,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -6689,7 +7003,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -6716,7 +7031,8 @@
    "measured_kwh": 30.045,
    "deviation_kwh": 0.352,
    "deviation_percent": 1.17,
-   "deviation_cost": 0.11
+   "deviation_cost": 0.11,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -6743,7 +7059,8 @@
    "measured_kwh": 37.564,
    "deviation_kwh": 0.559,
    "deviation_percent": 1.49,
-   "deviation_cost": 0.17
+   "deviation_cost": 0.17,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -6770,7 +7087,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -6797,7 +7115,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -6824,7 +7143,8 @@
    "measured_kwh": 27.939,
    "deviation_kwh": 0.353,
    "deviation_percent": 1.26,
-   "deviation_cost": 0.11
+   "deviation_cost": 0.11,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -6851,7 +7171,8 @@
    "measured_kwh": 25.908,
    "deviation_kwh": 0.113,
    "deviation_percent": 0.44,
-   "deviation_cost": 0.03
+   "deviation_cost": 0.03,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -6878,7 +7199,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "work",
@@ -6905,7 +7227,8 @@
    "measured_kwh": null,
    "deviation_kwh": null,
    "deviation_percent": null,
-   "deviation_cost": null
+   "deviation_cost": null,
+   "diagnosis": null
   },
   {
    "place": "home",
@@ -6932,7 +7255,8 @@
    "measured_kwh": 22.127,
    "deviation_kwh": 0.05,
    "deviation_percent": 0.23,
-   "deviation_cost": 0.02
+   "deviation_cost": 0.02,
+   "diagnosis": null
   }
  ],
  "not_reimbursed": [
